@@ -1,0 +1,86 @@
+{
+  "name": "mcp-inspector-client",
+  "displayName": "MCP Inspector & Client — Streamable HTTP Tester",
+  "description": "Zero-dependency Model Context Protocol (MCP 2025-03-26) Streamable HTTP inspector, interactive tool runner, latency profiler, and Cursor/VS Code/Claude config generator with 5 live keyless presets.",
+  "version": "1.0.0",
+  "publisher": "adityawirawan002",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "homepage": "https://monis.dpdns.org",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/adityawirawan002/mcp-inspector-vscode.git"
+  },
+  "bugs": {
+    "url": "https://github.com/adityawirawan002/mcp-inspector-vscode/issues"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Debuggers",
+    "Testing",
+    "Machine Learning"
+  ],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcp-inspector",
+    "mcp-client",
+    "streamable-http",
+    "json-rpc",
+    "cursor",
+    "windsurf",
+    "claude",
+    "ai-agents",
+    "api-testing",
+    "defi",
+    "polymarket"
+  ],
+  "activationEvents": [
+    "onView:mcpInspector.sidebarView",
+    "onCommand:mcpInspector.open",
+    "onCommand:mcpInspector.probeUrl",
+    "onCommand:mcpInspector.copyCursorConfig"
+  ],
+  "main": "./src/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "mcp-inspector",
+          "title": "MCP Inspector",
+          "icon": "media/sidebar-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "mcp-inspector": [
+        {
+          "type": "webview",
+          "id": "mcpInspector.sidebarView",
+          "name": "MCP Inspector"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "mcpInspector.open",
+        "title": "MCP Inspector: Open Inspector Sidebar"
+      },
+      {
+        "command": "mcpInspector.probeUrl",
+        "title": "MCP Inspector: Probe Remote MCP URL"
+      },
+      {
+        "command": "mcpInspector.copyCursorConfig",
+        "title": "MCP Inspector: Copy Cursor / VS Code MCP Config"
+      }
+    ]
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "pack:vsix": "node scripts/pack-vsix.mjs"
+  }
+}
