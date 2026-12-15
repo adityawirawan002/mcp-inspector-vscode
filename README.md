@@ -8,6 +8,9 @@ Inspect, test, and benchmark any **Model Context Protocol (MCP 2025-03-26 / 2024
 - **Interactive Tool Runner**: Automatically generates starter JSON arguments from each tool's `inputSchema`, executes `tools/call` live, and lets you copy formatted JSON responses in one click.
 - **1-Click IDE Config Generator**: Export ready-to-paste config snippets for **Cursor (`mcp.json`)**, **VS Code (`.vscode/mcp.json`)**, **Claude Desktop**, and **Codex CLI (`config.toml`)**.
 - **Custom & Authenticated Servers**: Save up to 12 custom MCP URLs locally and pass optional `Bearer` headers for private endpoints.
+- **Cloud Watch Tab (Free Edge Check + Optional Pro 24×7 Alerts)**:
+  - **100% Free Edge Check**: Test any public HTTPS MCP server from Cloudflare edge (`monitor.monis.dpdns.org`) to confirm reachability and compute a deterministic `tools/list` SHA-256 `schemaHash` — no signup, no key.
+  - **Optional Pro 24×7 Uptime & Schema-Drift Watch** (`$5 / 30d` or `$12 / 90d` Base/Solana USDC, zero signup/KYC): Paste an `mcpw_...` key to view, add, and delete live 10-minute cloud monitors with Discord, Slack, Telegram, or JSON webhook alerts right inside your editor.
 - **5 Built-In Live Keyless MCP Presets** (zero signup, zero API key):
   - **Sharp Radar + OracleWatch** (`https://sharp.monis.dpdns.org/mcp`) — Polymarket whale clusters & live UMA Optimistic Oracle disputes
   - **CrossArb** (`https://arb.monis.dpdns.org/mcp`) — Polymarket × Kalshi cross-venue arbitrage net of taker fees
@@ -24,7 +27,8 @@ Inspect, test, and benchmark any **Model Context Protocol (MCP 2025-03-26 / 2024
 ## Privacy & Security
 
 - Zero telemetry, zero analytics, zero runtime npm dependencies.
-- Requests go strictly from your editor to the MCP endpoint URL you choose.
+- Local Inspector requests go strictly from your editor to the MCP endpoint URL you choose.
+- Cloud Watch requests are sent to `https://monitor.monis.dpdns.org` only when you explicitly click **Run Free Edge Check** or connect a Pro `mcpw_...` key.
 
 ## License
 

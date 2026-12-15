@@ -1,6 +1,17 @@
 "use strict";
 
+try {
+  const net = require("node:net");
+  if (typeof net.setDefaultAutoSelectFamilyAttemptTimeout === "function") {
+    net.setDefaultAutoSelectFamilyAttemptTimeout(3000);
+  }
+} catch {
+  // Ignore on runtimes without node:net Happy Eyeballs tuning
+}
+
 const PROTOCOL_VERSION = "2025-03-26";
+const CLOUD_WATCH_BASE_URL = "https://monitor.monis.dpdns.org";
+const CLOUD_WATCH_PRO_URL = "https://monitor.monis.dpdns.org/#pro";
 
 const PRESET_SERVERS = [
   {
@@ -91,7 +102,7 @@ async function sendMcpRpc(endpointUrl, method, params = {}, options = {}) {
     "content-type": "application/json",
     "accept": "application/json, text/event-stream",
     "mcp-protocol-version": PROTOCOL_VERSION,
-    "user-agent": "MCP-Inspector-Client/1.0 (+https://monis.dpdns.org)"
+    "user-agent": "MCP-Inspector-Client/1.1 (+https://monis.dpdns.org)"
   };
   if (options.bearerToken) {
     headers["authorization"] = `Bearer ${String(options.bearerToken).trim()}`;
@@ -135,7 +146,7 @@ async function probeMcpServer(endpointUrl, options = {}) {
     {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: {},
-      clientInfo: { name: "mcp-inspector-client", version: "1.0.0" }
+      clientInfo: { name: "mcp-inspector-client", version: "1.1.0" }
     },
     { ...options, id: 1 }
   );
@@ -236,14 +247,145 @@ function generateClientConfig(serverName, endpointUrl, format = "cursor", bearer
   return JSON.stringify({ mcpServers: { [id]: entry } }, null, 2);
 }
 
+function validateProApiKey(rawKey) {
+  const key = String(rawKey || "").trim();
+  if (!/^mcpw_[A-Za-z0-9_-]{12,128}$/.test(key)) {
+    throw new Error("Pro API key must start with 'mcpw_' (get one at monitor.monis.dpdns.org/#pro).");
+  }
+  return key;
+}
+
+async function cloudWatchRequest(path, options = {}) {
+  const baseUrl = String(options.baseUrl || CLOUD_WATCH_BASE_URL).replace(/\/+$/, "");
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const timeoutMs = Number(options.timeoutMs) || 15000;
+  const headers = {
+    "accept": "application/json",
+    "user-agent": "MCP-Inspector-Client/1.1 (+https://monis.dpdns.org)"
+  };
+  if (options.apiKey) {
+    headers["authorization"] = `Bearer ${validateProApiKey(options.apiKey)}`;
+  }
+  let body;
+  if (options.body !== undefined) {
+    headers["content-type"] = "application/json";
+    body = JSON.stringify(options.body);
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl(`${baseUrl}${path}`, {
+      method: options.method || "GET",
+      headers,
+      body,
+      signal: controller.signal
+    });
+    const rawText = await res.text();
+    let parsed = null;
+    try {
+      parsed = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      parsed = null;
+    }
+    if (!res.ok) {
+      const errMsg =
+        (parsed && parsed.error && parsed.error.message) ||
+        (parsed && typeof parsed.error === "string" && parsed.error) ||
+        `HTTP ${res.status}: ${rawText.slice(0, 180)}`;
+      throw new Error(errMsg);
+    }
+    return parsed;
+  } catch (err) {
+    if (err && err.name === "AbortError") {
+      throw new Error(`Cloud Watch request timed out after ${timeoutMs}ms.`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function runCloudEdgeCheck(endpointUrl, options = {}) {
+  const cleanUrl = validateEndpointUrl(endpointUrl);
+  if (!cleanUrl.startsWith("https://")) {
+    throw new Error("Cloud Watch edge probe requires a public https:// MCP endpoint.");
+  }
+  const qs = `?url=${encodeURIComponent(cleanUrl)}`;
+  return cloudWatchRequest(`/api/check${qs}`, {
+    method: "GET",
+    baseUrl: options.baseUrl,
+    fetchImpl: options.fetchImpl,
+    timeoutMs: options.timeoutMs
+  });
+}
+
+async function listCloudMonitors(apiKey, options = {}) {
+  return cloudWatchRequest("/api/monitors", {
+    method: "GET",
+    apiKey,
+    baseUrl: options.baseUrl,
+    fetchImpl: options.fetchImpl,
+    timeoutMs: options.timeoutMs
+  });
+}
+
+async function createCloudMonitor(apiKey, monitor, options = {}) {
+  const m = monitor && typeof monitor === "object" ? monitor : {};
+  const cleanUrl = validateEndpointUrl(m.url);
+  if (!cleanUrl.startsWith("https://")) {
+    throw new Error("Monitored MCP URL must use https://.");
+  }
+  const webhookUrl = String(m.webhookUrl || "").trim();
+  if (webhookUrl) {
+    const cleanWh = validateEndpointUrl(webhookUrl);
+    if (!cleanWh.startsWith("https://")) {
+      throw new Error("Webhook URL must use https://.");
+    }
+  }
+  const payload = {
+    name: String(m.name || "").trim(),
+    url: cleanUrl,
+    webhookUrl,
+    latencyThresholdMs: Number(m.latencyThresholdMs) || 3000
+  };
+  return cloudWatchRequest("/api/monitors", {
+    method: "POST",
+    apiKey,
+    body: payload,
+    baseUrl: options.baseUrl,
+    fetchImpl: options.fetchImpl,
+    timeoutMs: options.timeoutMs
+  });
+}
+
+async function deleteCloudMonitor(apiKey, monitorId, options = {}) {
+  const id = String(monitorId || "").trim();
+  if (!id) throw new Error("Monitor ID is required.");
+  return cloudWatchRequest(`/api/monitors/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    apiKey,
+    baseUrl: options.baseUrl,
+    fetchImpl: options.fetchImpl,
+    timeoutMs: options.timeoutMs
+  });
+}
+
 module.exports = {
   PROTOCOL_VERSION,
   PRESET_SERVERS,
+  CLOUD_WATCH_BASE_URL,
+  CLOUD_WATCH_PRO_URL,
   validateEndpointUrl,
+  validateProApiKey,
   parseSseOrJson,
   sendMcpRpc,
   probeMcpServer,
   callMcpTool,
   buildSampleArgs,
-  generateClientConfig
+  generateClientConfig,
+  runCloudEdgeCheck,
+  listCloudMonitors,
+  createCloudMonitor,
+  deleteCloudMonitor
 };

@@ -7,11 +7,17 @@ const {
   callMcpTool,
   buildSampleArgs,
   generateClientConfig,
-  validateEndpointUrl
+  validateEndpointUrl,
+  validateProApiKey,
+  runCloudEdgeCheck,
+  listCloudMonitors,
+  createCloudMonitor,
+  deleteCloudMonitor
 } = require("./core");
 const { renderWebviewHtml } = require("./webview");
 
 const SAVED_KEY = "mcpInspector.savedServers";
+const CLOUD_WATCH_KEY = "mcpInspector.cloudWatchKey";
 
 class McpInspectorViewProvider {
   constructor(context) {
@@ -23,10 +29,18 @@ class McpInspectorViewProvider {
     return this.context.globalState.get(SAVED_KEY, []);
   }
 
+  getCloudWatchKey() {
+    return this.context.globalState.get(CLOUD_WATCH_KEY, "");
+  }
+
   resolveWebviewView(webviewView) {
     this.view = webviewView;
     webviewView.webview.options = { enableScripts: true };
-    webviewView.webview.html = renderWebviewHtml(webviewView.webview, this.getSaved());
+    webviewView.webview.html = renderWebviewHtml(
+      webviewView.webview,
+      this.getSaved(),
+      this.getCloudWatchKey()
+    );
 
     webviewView.webview.onDidReceiveMessage(async (msg) => {
       if (!msg || typeof msg !== "object") return;
@@ -78,6 +92,58 @@ class McpInspectorViewProvider {
           await vscode.env.openExternal(vscode.Uri.parse(safe));
         } catch {
           // ignore invalid URL
+        }
+      } else if (msg.type === "cloudEdgeCheck") {
+        try {
+          const data = await runCloudEdgeCheck(msg.url);
+          webviewView.webview.postMessage({ type: "cloudEdgeCheckResult", data });
+        } catch (err) {
+          webviewView.webview.postMessage({ type: "cloudEdgeCheckResult", error: String(err.message || err) });
+        }
+      } else if (msg.type === "cloudSaveKey") {
+        const raw = String(msg.apiKey || "").trim();
+        if (!raw) {
+          await this.context.globalState.update(CLOUD_WATCH_KEY, "");
+          webviewView.webview.postMessage({ type: "cloudKeyCleared" });
+          return;
+        }
+        try {
+          const validKey = validateProApiKey(raw);
+          const data = await listCloudMonitors(validKey);
+          await this.context.globalState.update(CLOUD_WATCH_KEY, validKey);
+          webviewView.webview.postMessage({ type: "cloudMonitorsResult", data, savedKey: validKey });
+        } catch (err) {
+          webviewView.webview.postMessage({ type: "cloudMonitorsResult", error: String(err.message || err) });
+        }
+      } else if (msg.type === "cloudListMonitors") {
+        const key = String(msg.apiKey || this.getCloudWatchKey() || "").trim();
+        if (!key) {
+          webviewView.webview.postMessage({ type: "cloudMonitorsResult", error: "Paste a Pro mcpw_... key first." });
+          return;
+        }
+        try {
+          const data = await listCloudMonitors(key);
+          webviewView.webview.postMessage({ type: "cloudMonitorsResult", data });
+        } catch (err) {
+          webviewView.webview.postMessage({ type: "cloudMonitorsResult", error: String(err.message || err) });
+        }
+      } else if (msg.type === "cloudAddMonitor") {
+        const key = String(msg.apiKey || this.getCloudWatchKey() || "").trim();
+        try {
+          await createCloudMonitor(key, msg.monitor);
+          const data = await listCloudMonitors(key);
+          webviewView.webview.postMessage({ type: "cloudAddMonitorResult", ok: true, data });
+        } catch (err) {
+          webviewView.webview.postMessage({ type: "cloudAddMonitorResult", error: String(err.message || err) });
+        }
+      } else if (msg.type === "cloudDeleteMonitor") {
+        const key = String(msg.apiKey || this.getCloudWatchKey() || "").trim();
+        try {
+          await deleteCloudMonitor(key, msg.id);
+          const data = await listCloudMonitors(key);
+          webviewView.webview.postMessage({ type: "cloudDeleteMonitorResult", ok: true, data });
+        } catch (err) {
+          webviewView.webview.postMessage({ type: "cloudDeleteMonitorResult", error: String(err.message || err) });
         }
       }
     });
