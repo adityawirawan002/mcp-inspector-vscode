@@ -151,17 +151,22 @@ test("Cloud Watch helpers validate keys/URLs and perform Free Edge Check + Pro m
 
 test("renderWebviewHtml keeps Inspector default unobstructed and includes calm Cloud Watch tab", () => {
   const html = renderWebviewHtml({}, [], "");
+  assert.equal(PRESET_SERVERS.length, 6);
+  assert.equal(PRESET_SERVERS[0].id, "moni-watch");
+  assert.equal(PRESET_SERVERS[0].name, "Moni Watch Cloud (DevOps)");
+  assert.equal(PRESET_SERVERS[0].url, "https://monitor.monis.dpdns.org/mcp");
   assert.match(html, /data-view="inspector"/);
   assert.match(html, /Cloud Watch <span class="pro-pill">Pro<\/span>/);
   assert.match(html, /id="panelCloud" style="display:none;"/);
   assert.match(html, /Run Free Edge Check/);
   assert.match(html, /Get Pro Key \(Base\/Solana USDC\)/);
   assert.match(html, /monitor\.monis\.dpdns\.org\/#pro/);
+  assert.match(html, /24x7 HTTP uptime, Cron heartbeats, Webhook forwarding, Page Diff &amp; Hosted Status Pages/);
   // Ensure no blocking modal / nag overlay markup
   assert.doesNotMatch(html, /class="modal"/i);
 });
 
-test("LIVE: all 5 pre-loaded keyless Moni MCP presets respond to initialize + tools/list", async () => {
+test("LIVE: all 6 pre-loaded keyless Moni MCP presets respond to initialize + tools/list", async () => {
   for (const preset of PRESET_SERVERS) {
     const res = await probeMcpServer(preset.url, { timeoutMs: 12000 });
     assert.equal(res.ok, true, preset.name);

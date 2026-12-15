@@ -15,6 +15,14 @@ const CLOUD_WATCH_PRO_URL = "https://monitor.monis.dpdns.org/#pro";
 
 const PRESET_SERVERS = [
   {
+    id: "moni-watch",
+    name: "Moni Watch Cloud (DevOps)",
+    url: "https://monitor.monis.dpdns.org/mcp",
+    home: "https://monitor.monis.dpdns.org",
+    tag: "Webhook Catcher, HTTP Security, DNS/DMARC, Diff & Reader",
+    auth: "Keyless"
+  },
+  {
     id: "sharp",
     name: "Sharp Radar + OracleWatch",
     url: "https://sharp.monis.dpdns.org/mcp",
@@ -102,7 +110,7 @@ async function sendMcpRpc(endpointUrl, method, params = {}, options = {}) {
     "content-type": "application/json",
     "accept": "application/json, text/event-stream",
     "mcp-protocol-version": PROTOCOL_VERSION,
-    "user-agent": "MCP-Inspector-Client/1.1 (+https://monis.dpdns.org)"
+    "user-agent": "MCP-Inspector-Client/1.2 (+https://monis.dpdns.org)"
   };
   if (options.bearerToken) {
     headers["authorization"] = `Bearer ${String(options.bearerToken).trim()}`;
@@ -146,7 +154,7 @@ async function probeMcpServer(endpointUrl, options = {}) {
     {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: {},
-      clientInfo: { name: "mcp-inspector-client", version: "1.1.0" }
+      clientInfo: { name: "mcp-inspector-client", version: "1.2.0" }
     },
     { ...options, id: 1 }
   );
@@ -261,7 +269,7 @@ async function cloudWatchRequest(path, options = {}) {
   const timeoutMs = Number(options.timeoutMs) || 15000;
   const headers = {
     "accept": "application/json",
-    "user-agent": "MCP-Inspector-Client/1.1 (+https://monis.dpdns.org)"
+    "user-agent": "MCP-Inspector-Client/1.2 (+https://monis.dpdns.org)"
   };
   if (options.apiKey) {
     headers["authorization"] = `Bearer ${validateProApiKey(options.apiKey)}`;

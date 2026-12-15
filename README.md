@@ -10,8 +10,9 @@ Inspect, test, and benchmark any **Model Context Protocol (MCP 2025-03-26 / 2024
 - **Custom & Authenticated Servers**: Save up to 12 custom MCP URLs locally and pass optional `Bearer` headers for private endpoints.
 - **Cloud Watch Tab (Free Edge Check + Optional Pro 24×7 Alerts)**:
   - **100% Free Edge Check**: Test any public HTTPS MCP server from Cloudflare edge (`monitor.monis.dpdns.org`) to confirm reachability and compute a deterministic `tools/list` SHA-256 `schemaHash` — no signup, no key.
-  - **Optional Pro 24×7 Uptime & Schema-Drift Watch** (`$5 / 30d` or `$12 / 90d` Base/Solana USDC, zero signup/KYC): Paste an `mcpw_...` key to view, add, and delete live 10-minute cloud monitors with Discord, Slack, Telegram, or JSON webhook alerts right inside your editor.
-- **5 Built-In Live Keyless MCP Presets** (zero signup, zero API key):
+  - **Optional Pro 24×7 Uptime & Schema-Drift Watch** (`$5 / 30d` or `$12 / 90d` Base/Solana USDC at `https://monitor.monis.dpdns.org/#pro`, zero signup/KYC): Paste an `mcpw_...` key to view, add, and delete live 10-minute cloud monitors with Discord, Slack, Telegram, or JSON webhook alerts right inside your editor. The same Pro key also unlocks **24×7 HTTP uptime, Cron heartbeats, Webhook forwarding, Page Diff, and Hosted Status Pages**.
+- **6 Built-In Live Keyless MCP Presets** (zero signup, zero API key):
+  - **Moni Watch Cloud (DevOps)** (`https://monitor.monis.dpdns.org/mcp`) — Free keyless DevOps MCP tools: Webhook Catcher, HTTP Security Probe, DNS/DMARC Audit, Page Diff, and URL-to-Markdown Reader
   - **Sharp Radar + OracleWatch** (`https://sharp.monis.dpdns.org/mcp`) — Polymarket whale clusters & live UMA Optimistic Oracle disputes
   - **CrossArb** (`https://arb.monis.dpdns.org/mcp`) — Polymarket × Kalshi cross-venue arbitrage net of taker fees
   - **FundingRadar** (`https://funding.monis.dpdns.org/mcp`) — 7-venue perpetual funding-rate spreads

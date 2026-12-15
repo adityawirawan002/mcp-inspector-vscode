@@ -1,8 +1,8 @@
 {
   "name": "mcp-inspector-client",
   "displayName": "MCP Inspector & Client — Streamable HTTP Tester",
-  "description": "Zero-dependency Model Context Protocol (MCP 2025-03-26) Streamable HTTP inspector, interactive tool runner, latency profiler, and Cursor/VS Code/Claude config generator with 5 live keyless presets.",
-  "version": "1.1.0",
+  "description": "Zero-dependency Model Context Protocol (MCP 2025-03-26) Streamable HTTP inspector, interactive tool runner, latency profiler, and Cursor/VS Code/Claude config generator with 6 live keyless presets.",
+  "version": "1.2.0",
   "publisher": "adityawirawan002",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -35,6 +35,10 @@
     "claude",
     "ai-agents",
     "api-testing",
+    "webhook",
+    "uptime",
+    "devops",
+    "dns",
     "defi",
     "polymarket"
   ],

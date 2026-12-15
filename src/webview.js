@@ -179,7 +179,7 @@ pre {
       <h2>Free Edge Check <span class="badge">Free</span></h2>
       <p class="subtle">Verify your MCP server is publicly reachable from Cloudflare edge and inspect its deterministic <code>schemaHash</code>.</p>
       <label for="cwCheckUrl">Public HTTPS MCP Endpoint</label>
-      <input id="cwCheckUrl" type="text" placeholder="https://sharp.monis.dpdns.org/mcp" />
+      <input id="cwCheckUrl" type="text" placeholder="https://monitor.monis.dpdns.org/mcp" />
       <div class="row">
         <button class="primary" id="btnEdgeCheck">Run Free Edge Check</button>
         <button class="ghost" id="btnUseCurrent">Use Current</button>
@@ -195,7 +195,7 @@ pre {
 
     <div class="card">
       <h2>24x7 Uptime &amp; Schema-Drift Alerts <span class="pro-pill">Pro</span></h2>
-      <p class="subtle">$5 / 30d or $12 / 90d USDC · zero signup, zero KYC · up to 15 monitors polled every 10m with Discord, Slack, Telegram, or JSON webhooks.</p>
+      <p class="subtle">$5 / 30d or $12 / 90d USDC at monitor.monis.dpdns.org/#pro · zero signup, zero KYC · up to 15 monitors polled every 10m with Discord, Slack, Telegram, or JSON webhooks. The same optional Pro key also unlocks 24x7 HTTP uptime, Cron heartbeats, Webhook forwarding, Page Diff &amp; Hosted Status Pages.</p>
       <label for="cwApiKey">MCP Watch Pro Key</label>
       <input id="cwApiKey" type="password" placeholder="mcpw_..." />
       <div class="row" style="flex-wrap:wrap;">
