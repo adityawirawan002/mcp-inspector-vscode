@@ -16,9 +16,14 @@ const {
   runCloudEdgeCheck,
   listCloudMonitors,
   createCloudMonitor,
-  deleteCloudMonitor
+  deleteCloudMonitor,
+  createProCheckout,
+  activateProCheckout,
+  getProStatus
 } = require("../src/core");
 const { renderWebviewHtml } = require("../src/webview");
+const fs = require("node:fs");
+const path = require("node:path");
 
 test("validateEndpointUrl accepts http/https and rejects non-http schemes", () => {
   assert.equal(validateEndpointUrl("https://sharp.monis.dpdns.org/mcp"), "https://sharp.monis.dpdns.org/mcp");
@@ -149,24 +154,168 @@ test("Cloud Watch helpers validate keys/URLs and perform Free Edge Check + Pro m
   assert.equal(deleted.deleted, "mon_2");
 });
 
-test("renderWebviewHtml keeps Inspector default unobstructed and includes calm Cloud Watch tab", () => {
+test("In-IDE 2-step Pro checkout helpers validate inputs and call /api/pro/checkout + /api/pro/activate", async () => {
+  await assert.rejects(() => createProCheckout({ chain: "eth", plan: "30d" }), /base.*solana/i);
+  await assert.rejects(() => createProCheckout({ chain: "base", plan: "1d" }), /7d.*30d.*90d/i);
+  await assert.rejects(() => createProCheckout({ chain: "base", plan: "7d", payerAddress: "bad" }), /EVM address/i);
+  await assert.rejects(() => activateProCheckout({ intentId: "", claimSecret: "", txHash: "0x1" }), /Step 1/i);
+
+  const calls = [];
+  const mockFetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method, body: JSON.parse(init.body) });
+    if (String(url).endsWith("/api/pro/checkout")) {
+      return new Response(JSON.stringify({
+        ok: true,
+        intentId: "chk_123",
+        claimSecret: "sec_abc",
+        chain: "base",
+        plan: "7d",
+        receiver: "0x1111111111111111111111111111111111111111",
+        usdcContract: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        exactAmountMicros: "2004819",
+        exactAmountUsdc: "2.004819",
+        payerAddress: "0x2222222222222222222222222222222222222222",
+        createdAt: "2026-12-15T12:00:00.000Z",
+        expiresAt: "2026-12-15T12:30:00.000Z",
+        expiresAtUnix: 1797337800
+      }), { status: 201, headers: { "content-type": "application/json" } });
+    }
+    if (String(url).endsWith("/api/pro/activate")) {
+      return new Response(JSON.stringify({
+        ok: true,
+        apiKey: "mcpw_livekey1234567890",
+        plan: "7d",
+        chain: "base",
+        txHash: "0x" + "a".repeat(64),
+        intentId: "chk_123",
+        amountUsdc: "2.004819",
+        exactAmountMicros: "2004819",
+        expiresAt: "2026-12-22T12:00:00.000Z",
+        expiresAtUnix: 1797940800,
+        maxMonitors: 15
+      }), { status: 201, headers: { "content-type": "application/json" } });
+    }
+    return new Response("{}", { status: 404 });
+  };
+
+  const quote = await createProCheckout({
+    chain: "base",
+    plan: "7d",
+    payerAddress: "0x2222222222222222222222222222222222222222",
+    fetchImpl: mockFetch
+  });
+  assert.equal(quote.ok, true);
+  assert.equal(quote.exactAmountUsdc, "2.004819");
+  assert.equal(calls[0].url, "https://monitor.monis.dpdns.org/api/pro/checkout");
+
+  const activated = await activateProCheckout({
+    intentId: quote.intentId,
+    claimSecret: quote.claimSecret,
+    txHash: "0x" + "a".repeat(64),
+    fetchImpl: mockFetch
+  });
+  assert.equal(activated.ok, true);
+  assert.equal(activated.apiKey, "mcpw_livekey1234567890");
+  assert.equal(calls[1].url, "https://monitor.monis.dpdns.org/api/pro/activate");
+  assert.equal(calls[1].body.claimSecret, "sec_abc");
+});
+
+test("createProCheckout supports arbitrum and getProStatus calls GET /api/pro/status", async () => {
+  const calls = [];
+  const mockFetch = async (url, init) => {
+    calls.push({ url: String(url), method: init.method, headers: init.headers, body: init.body ? JSON.parse(init.body) : null });
+    if (String(url).endsWith("/api/pro/checkout")) {
+      return new Response(JSON.stringify({
+        ok: true,
+        intentId: "chk_arb_1",
+        claimSecret: "sec_arb_1",
+        chain: "arbitrum",
+        plan: "30d",
+        receiver: "0x01407d4879c916aB865B9405a6cbBe98a21117E5",
+        usdcContract: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+        exactAmountMicros: "5001234",
+        exactAmountUsdc: "5.001234",
+        expiresAt: "2026-12-15T12:30:00.000Z",
+        expiresAtUnix: 1797337800
+      }), { status: 201, headers: { "content-type": "application/json" } });
+    }
+    if (String(url).endsWith("/api/pro/status")) {
+      return new Response(JSON.stringify({
+        ok: true,
+        active: true,
+        plan: "30d",
+        chain: "arbitrum",
+        daysRemaining: 29,
+        usage: { monitors: 2 },
+        limits: { monitors: 15 }
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    return new Response("{}", { status: 404 });
+  };
+
+  const quote = await createProCheckout({
+    chain: "arbitrum",
+    plan: "30d",
+    payerAddress: "0x3333333333333333333333333333333333333333",
+    fetchImpl: mockFetch
+  });
+  assert.equal(quote.chain, "arbitrum");
+  assert.equal(quote.exactAmountUsdc, "5.001234");
+  assert.equal(calls[0].body.chain, "arbitrum");
+
+  await assert.rejects(
+    () => createProCheckout({ chain: "arbitrum", plan: "30d", payerAddress: "not-an-evm-addr", fetchImpl: mockFetch }),
+    /0x/i
+  );
+
+  const st = await getProStatus({ apiKey: "mcpw_validkey12345678", fetchImpl: mockFetch });
+  assert.equal(st.active, true);
+  assert.equal(st.plan, "30d");
+  assert.equal(st.chain, "arbitrum");
+  assert.equal(st.daysRemaining, 29);
+  assert.equal(calls[1].url, "https://monitor.monis.dpdns.org/api/pro/status");
+  assert.equal(calls[1].headers.authorization, "Bearer mcpw_validkey12345678");
+});
+
+test("renderWebviewHtml keeps Inspector default unobstructed, includes 2-step Pro checkout, and enforces strict nonce CSP", () => {
   const html = renderWebviewHtml({}, [], "");
-  assert.equal(PRESET_SERVERS.length, 6);
+  const html2 = renderWebviewHtml({}, [], "");
+  assert.equal(PRESET_SERVERS.length, 7);
   assert.equal(PRESET_SERVERS[0].id, "moni-watch");
   assert.equal(PRESET_SERVERS[0].name, "Moni Watch Cloud (DevOps)");
   assert.equal(PRESET_SERVERS[0].url, "https://monitor.monis.dpdns.org/mcp");
+  const presetUrls = PRESET_SERVERS.map((p) => p.url);
+  assert.ok(presetUrls.includes("https://sharp.monis.dpdns.org/mcp"));
+  assert.ok(presetUrls.includes("https://swap.monis.dpdns.org/mcp"));
+  assert.ok(presetUrls.includes("https://route.monis.dpdns.org/mcp"));
+  assert.match(html, /adityawirawan002\/defi-agent-skills/);
   assert.match(html, /data-view="inspector"/);
   assert.match(html, /Cloud Watch <span class="pro-pill">Pro<\/span>/);
-  assert.match(html, /id="panelCloud" style="display:none;"/);
+  assert.match(html, /id="panelCloud" class="hidden"/);
   assert.match(html, /Run Free Edge Check/);
-  assert.match(html, /Get Pro Key \(Base\/Solana USDC\)/);
+  assert.match(html, /Get Pro Key \(Base\/Arbitrum\/Solana USDC\)/);
+  assert.match(html, /<option value="arbitrum">Arbitrum USDC<\/option>/);
+  assert.match(html, /id="cwProActiveBadge"/);
+  assert.match(html, /1\. Generate Exact USDC Amount/);
+  assert.match(html, /2\. Verify &amp; Auto-Activate Key/);
   assert.match(html, /monitor\.monis\.dpdns\.org\/#pro/);
   assert.match(html, /24x7 HTTP uptime, Cron heartbeats, Webhook forwarding, Page Diff &amp; Hosted Status Pages/);
+  // Strict CSP & DOM hygiene
+  const m1 = /script-src 'nonce-([^']+)'/.exec(html);
+  const m2 = /script-src 'nonce-([^']+)'/.exec(html2);
+  assert.ok(m1 && m2 && m1[1] !== m2[1]);
+  assert.match(html, new RegExp(`style-src 'nonce-${m1[1]}'`));
+  const src = fs.readFileSync(path.join(__dirname, "..", "src", "webview.js"), "utf8");
+  assert.equal(/\binnerHTML\b/.test(src), false);
+  assert.equal(/\bouterHTML\b/.test(src), false);
+  assert.equal(/\beval\s*\(/.test(src), false);
+  assert.equal(/\son[a-z]+\s*=/i.test(html), false);
+  assert.equal(/\sstyle\s*=/i.test(html), false);
   // Ensure no blocking modal / nag overlay markup
   assert.doesNotMatch(html, /class="modal"/i);
 });
 
-test("LIVE: all 6 pre-loaded keyless Moni MCP presets respond to initialize + tools/list", async () => {
+test("LIVE: all 7 pre-loaded keyless Moni MCP presets respond to initialize + tools/list", async () => {
   for (const preset of PRESET_SERVERS) {
     const res = await probeMcpServer(preset.url, { timeoutMs: 12000 });
     assert.equal(res.ok, true, preset.name);

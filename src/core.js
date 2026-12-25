@@ -12,6 +12,8 @@ try {
 const PROTOCOL_VERSION = "2025-03-26";
 const CLOUD_WATCH_BASE_URL = "https://monitor.monis.dpdns.org";
 const CLOUD_WATCH_PRO_URL = "https://monitor.monis.dpdns.org/#pro";
+const PRO_CHECKOUT_CHAINS = new Set(["base", "arbitrum", "solana"]);
+const PRO_CHECKOUT_PLANS = new Set(["7d", "30d", "90d"]);
 
 const PRESET_SERVERS = [
   {
@@ -24,10 +26,26 @@ const PRESET_SERVERS = [
   },
   {
     id: "sharp",
-    name: "Sharp Radar + OracleWatch",
+    name: "Sharp Polymarket",
     url: "https://sharp.monis.dpdns.org/mcp",
     home: "https://sharp.monis.dpdns.org",
-    tag: "Polymarket Whales & UMA Disputes",
+    tag: "Polymarket CLOB V2, Whales & UMA Disputes",
+    auth: "Keyless"
+  },
+  {
+    id: "solana-rug-swap",
+    name: "Solana Rug-Swap",
+    url: "https://swap.monis.dpdns.org/mcp",
+    home: "https://swap.monis.dpdns.org",
+    tag: "Solana Rug-Shield + Jupiter Ultra V2",
+    auth: "Keyless"
+  },
+  {
+    id: "agentroute",
+    name: "AgentRoute 59-Chain",
+    url: "https://route.monis.dpdns.org/mcp",
+    home: "https://route.monis.dpdns.org",
+    tag: "59-Chain Bridge (Relay+deBridge) & Swap",
     auth: "Keyless"
   },
   {
@@ -52,14 +70,6 @@ const PRESET_SERVERS = [
     url: "https://yield.monis.dpdns.org/mcp",
     home: "https://yield.monis.dpdns.org",
     tag: "Pendle PT x Morpho Yield & Kinks",
-    auth: "Keyless"
-  },
-  {
-    id: "agentroute",
-    name: "AgentRoute v2.1",
-    url: "https://route.monis.dpdns.org/mcp",
-    home: "https://route.monis.dpdns.org",
-    tag: "59-Chain Bridge (Relay+deBridge) & Swap",
     auth: "Keyless"
   }
 ];
@@ -269,7 +279,7 @@ async function cloudWatchRequest(path, options = {}) {
   const timeoutMs = Number(options.timeoutMs) || 15000;
   const headers = {
     "accept": "application/json",
-    "user-agent": "MCP-Inspector-Client/1.2 (+https://monis.dpdns.org)"
+    "user-agent": "MCP-Inspector-Client/1.3.1 (+https://monis.dpdns.org)"
   };
   if (options.apiKey) {
     headers["authorization"] = `Bearer ${validateProApiKey(options.apiKey)}`;
@@ -379,6 +389,68 @@ async function deleteCloudMonitor(apiKey, monitorId, options = {}) {
   });
 }
 
+async function createProCheckout({ baseUrl, chain, plan = "30d", payerAddress, fetchImpl, timeoutMs } = {}) {
+  const cleanChain = String(chain || "").trim().toLowerCase();
+  if (!PRO_CHECKOUT_CHAINS.has(cleanChain)) {
+    throw new Error('Chain must be "base", "arbitrum", or "solana".');
+  }
+  const cleanPlan = String(plan || "30d").trim().toLowerCase();
+  if (!PRO_CHECKOUT_PLANS.has(cleanPlan)) {
+    throw new Error('Plan must be "7d", "30d", or "90d".');
+  }
+  const body = { chain: cleanChain, plan: cleanPlan };
+  const cleanPayer = String(payerAddress || "").trim();
+  if (cleanPayer) {
+    if ((cleanChain === "base" || cleanChain === "arbitrum") && !/^0x[0-9a-fA-F]{40}$/.test(cleanPayer)) {
+      throw new Error("Wallet address must be a 42-character 0x... EVM address.");
+    }
+    if (cleanChain === "solana" && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(cleanPayer)) {
+      throw new Error("Solana wallet address must be a valid Base58 public key.");
+    }
+    body.payerAddress = cleanPayer;
+  }
+  return cloudWatchRequest("/api/pro/checkout", {
+    method: "POST",
+    body,
+    baseUrl,
+    fetchImpl,
+    timeoutMs
+  });
+}
+
+async function activateProCheckout({ baseUrl, intentId, claimSecret, txHash, fetchImpl, timeoutMs } = {}) {
+  const cleanIntentId = String(intentId || "").trim();
+  const cleanClaimSecret = String(claimSecret || "").trim();
+  const cleanTxHash = String(txHash || "").trim();
+  if (!cleanIntentId || !cleanClaimSecret) {
+    throw new Error("Generate an exact USDC quote (Step 1) before activating.");
+  }
+  if (!cleanTxHash) {
+    throw new Error("Paste your on-chain txHash / transaction signature.");
+  }
+  return cloudWatchRequest("/api/pro/activate", {
+    method: "POST",
+    body: {
+      intentId: cleanIntentId,
+      claimSecret: cleanClaimSecret,
+      txHash: cleanTxHash
+    },
+    baseUrl,
+    fetchImpl,
+    timeoutMs
+  });
+}
+
+async function getProStatus({ baseUrl, apiKey, fetchImpl, timeoutMs } = {}) {
+  return cloudWatchRequest("/api/pro/status", {
+    method: "GET",
+    apiKey,
+    baseUrl,
+    fetchImpl,
+    timeoutMs
+  });
+}
+
 module.exports = {
   PROTOCOL_VERSION,
   PRESET_SERVERS,
@@ -395,5 +467,8 @@ module.exports = {
   runCloudEdgeCheck,
   listCloudMonitors,
   createCloudMonitor,
-  deleteCloudMonitor
+  deleteCloudMonitor,
+  createProCheckout,
+  activateProCheckout,
+  getProStatus
 };

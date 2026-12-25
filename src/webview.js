@@ -3,21 +3,22 @@
 const crypto = require("node:crypto");
 const { PRESET_SERVERS, CLOUD_WATCH_PRO_URL } = require("./core");
 
-function renderWebviewHtml(webview, initialServers, initialCloudKey = "") {
+function renderWebviewHtml(webview, initialServers, initialCloudKey = "", initialPendingCheckout = null) {
   const nonce = crypto.randomBytes(16).toString("hex");
   const presetsJson = JSON.stringify(PRESET_SERVERS).replace(/</g, "\\u003c");
   const savedJson = JSON.stringify(initialServers || []).replace(/</g, "\\u003c");
   const cloudKeyJson = JSON.stringify(String(initialCloudKey || "")).replace(/</g, "\\u003c");
   const proUrlJson = JSON.stringify(CLOUD_WATCH_PRO_URL).replace(/</g, "\\u003c");
+  const pendingCheckoutJson = JSON.stringify(initialPendingCheckout || null).replace(/</g, "\\u003c");
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MCP Inspector & Client</title>
-<style>
+<style nonce="${nonce}">
 :root {
   --bg: var(--vscode-sideBar-background, #0d1117);
   --panel: var(--vscode-editor-background, #141a22);
@@ -118,6 +119,58 @@ pre {
 }
 .footer { font-size: 10.5px; color: var(--muted); text-align: center; margin-top: 6px; }
 .footer a { color: var(--accent); text-decoration: none; }
+.hidden { display: none; }
+.row-wrap { flex-wrap: wrap; }
+.row-between { justify-content: space-between; }
+.mt-5 { margin-top: 5px; }
+.mt-6 { margin-top: 6px; }
+.mb-4 { margin-bottom: 4px; }
+.mb-6 { margin-bottom: 6px; }
+.m-0 { margin: 0; }
+.btn-xs { padding: 2px 6px; font-size: 10px; }
+.btn-sm { padding: 3px 7px; font-size: 10.5px; }
+.tool-accent { color: var(--accent); font-family: monospace; }
+.checkout-details {
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 8px;
+  background: var(--bg);
+}
+.checkout-summary {
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  list-style: none;
+}
+.checkout-body { margin-top: 8px; }
+.checkout-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.quote-box {
+  margin-top: 8px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 7px 8px;
+  background: rgba(45, 212, 191, 0.06);
+}
+.quote-amount {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.quote-addr {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 10.5px;
+  word-break: break-all;
+  color: var(--fg);
+  margin-top: 3px;
+}
+.quote-note {
+  font-size: 10.5px;
+  color: var(--muted);
+  margin: 5px 0 6px;
+}
 </style>
 </head>
 <body>
@@ -142,20 +195,20 @@ pre {
     <div id="status" class="meta"></div>
   </div>
 
-  <div class="card" id="toolsCard" style="display:none;">
+  <div class="card hidden" id="toolsCard">
     <h2>Tools <span class="badge" id="toolCount">0</span></h2>
     <div class="tool-list" id="toolList"></div>
   </div>
 
-  <div class="card" id="runnerCard" style="display:none;">
-    <h2>Call: <span id="activeToolName" style="color:var(--accent);font-family:monospace;"></span></h2>
+  <div class="card hidden" id="runnerCard">
+    <h2>Call: <span id="activeToolName" class="tool-accent"></span></h2>
     <label for="argsInput">JSON Arguments</label>
     <textarea id="argsInput">{}</textarea>
-    <div class="row" style="margin-bottom:6px;">
+    <div class="row mb-6">
       <button class="primary" id="btnRun">Execute Tool</button>
       <button class="ghost" id="btnCopyRes">Copy Output</button>
     </div>
-    <div id="callMeta" class="meta" style="margin-bottom:4px;"></div>
+    <div id="callMeta" class="meta mb-4"></div>
     <pre id="callOutput">Click Execute Tool to run live JSON-RPC tools/call.</pre>
   </div>
 
@@ -168,13 +221,13 @@ pre {
       <div class="tab" data-fmt="codex">Codex</div>
     </div>
     <pre id="cfgSnippet"></pre>
-    <div class="row" style="margin-top:6px;">
+    <div class="row mt-6">
       <button class="ghost" id="btnCopyCfg">Copy Config</button>
     </div>
   </div>
   </div>
 
-  <div id="panelCloud" style="display:none;">
+  <div id="panelCloud" class="hidden">
     <div class="card">
       <h2>Free Edge Check <span class="badge">Free</span></h2>
       <p class="subtle">Verify your MCP server is publicly reachable from Cloudflare edge and inspect its deterministic <code>schemaHash</code>.</p>
@@ -185,9 +238,9 @@ pre {
         <button class="ghost" id="btnUseCurrent">Use Current</button>
       </div>
       <div id="cwCheckStatus" class="meta"></div>
-      <div id="cwHashWrap" style="display:none;">
+      <div id="cwHashWrap" class="hidden">
         <div class="hash-box" id="cwHashValue"></div>
-        <div class="row" style="margin-top:5px;">
+        <div class="row mt-5">
           <button class="ghost" id="btnCopyHash">Copy schemaHash</button>
         </div>
       </div>
@@ -195,21 +248,75 @@ pre {
 
     <div class="card">
       <h2>24x7 Uptime &amp; Schema-Drift Alerts <span class="pro-pill">Pro</span></h2>
-      <p class="subtle">$5 / 30d or $12 / 90d USDC at monitor.monis.dpdns.org/#pro · zero signup, zero KYC · up to 15 monitors polled every 10m with Discord, Slack, Telegram, or JSON webhooks. The same optional Pro key also unlocks 24x7 HTTP uptime, Cron heartbeats, Webhook forwarding, Page Diff &amp; Hosted Status Pages.</p>
+      <p class="subtle">$2 / 7d · $5 / 30d · $12 / 90d USDC at monitor.monis.dpdns.org/#pro · zero signup, zero KYC · up to 15 monitors polled every 10m with Discord, Slack, Telegram, or JSON webhooks. The same optional Pro key also unlocks 24x7 HTTP uptime, Cron heartbeats, Webhook forwarding, Page Diff &amp; Hosted Status Pages.</p>
       <label for="cwApiKey">MCP Watch Pro Key</label>
       <input id="cwApiKey" type="password" placeholder="mcpw_..." />
-      <div class="row" style="flex-wrap:wrap;">
+      <div class="row row-wrap">
         <button class="primary" id="btnCwSaveKey">Connect Key</button>
         <button class="ghost" id="btnCwClearKey">Clear</button>
-        <button class="ghost" id="btnGetPro">Get Pro Key (Base/Solana USDC)</button>
+        <button class="ghost" id="btnGetPro">Get Pro Key (Base/Arbitrum/Solana USDC)</button>
       </div>
       <div id="cwProStatus" class="meta"></div>
+      <div id="cwProActiveBadge" class="meta hidden"></div>
 
-      <div id="cwProBody" style="display:none;">
+      <details id="proCheckoutDetails" class="checkout-details">
+        <summary class="checkout-summary">Get Pro Key ($2/7d · $5/30d · $12/90d USDC) — In-IDE 2-Step Checkout</summary>
+        <div class="checkout-body">
+          <div class="checkout-grid">
+            <div>
+              <label for="proChain">Chain</label>
+              <select id="proChain">
+                <option value="base">Base USDC</option>
+                <option value="arbitrum">Arbitrum USDC</option>
+                <option value="solana">Solana USDC</option>
+              </select>
+            </div>
+            <div>
+              <label for="proPlan">Plan</label>
+              <select id="proPlan">
+                <option value="7d">$2 / 7d Sprint</option>
+                <option value="30d" selected>$5 / 30d Pro</option>
+                <option value="90d">$12 / 90d Pro</option>
+              </select>
+            </div>
+          </div>
+          <label for="proPayer">Optional Sender Wallet Address (extra anti-spoofing lock)</label>
+          <input id="proPayer" type="text" placeholder="Optional 0x... (Base/Arbitrum) or Base58 (Solana)" />
+          <div class="row row-wrap">
+            <button class="primary" id="btnProQuote" type="button">1. Generate Exact USDC Amount</button>
+            <button class="ghost btn-sm hidden" id="btnProClearQuote" type="button">New Quote</button>
+          </div>
+          <div id="proQuoteStatus" class="meta"></div>
+
+          <div id="proQuoteBox" class="quote-box hidden">
+            <div class="row row-between">
+              <span class="quote-amount" id="proQuoteAmount"></span>
+              <button class="ghost btn-xs" id="btnCopyProAmount" type="button">Copy Amount</button>
+            </div>
+            <div class="row row-between mt-5">
+              <span class="subtle m-0" id="proQuoteChainLabel">Receiver Address</span>
+              <button class="ghost btn-xs" id="btnCopyProReceiver" type="button">Copy Receiver</button>
+            </div>
+            <div class="quote-addr" id="proQuoteReceiver"></div>
+            <div class="quote-note" id="proQuoteExpiry">Send the exact 6-decimal amount to cryptographically bind your session.</div>
+            <div class="row mt-5">
+              <button class="primary" id="btnProPayWallet" type="button">Pay Exact USDC in Browser Wallet →</button>
+            </div>
+            <label for="proTxHash">Transaction Hash / Signature</label>
+            <input id="proTxHash" type="text" placeholder="0x... (Base/Arbitrum txHash) or Solana signature" />
+            <div class="row">
+              <button class="primary" id="btnProActivate" type="button">2. Verify &amp; Auto-Activate Key</button>
+            </div>
+            <div id="proActivateStatus" class="meta"></div>
+          </div>
+        </div>
+      </details>
+
+      <div id="cwProBody" class="hidden">
         <hr class="divider" />
-        <div class="row" style="justify-content:space-between;margin-bottom:4px;">
-          <span id="cwPlanMeta" class="subtle" style="margin:0;"></span>
-          <button class="ghost" id="btnCwRefresh" style="padding:3px 7px;font-size:10.5px;">Refresh</button>
+        <div class="row row-between mb-4">
+          <span id="cwPlanMeta" class="subtle m-0"></span>
+          <button class="ghost btn-sm" id="btnCwRefresh">Refresh</button>
         </div>
         <div class="mon-list" id="cwMonitorList"></div>
 
@@ -231,7 +338,7 @@ pre {
   </div>
 
   <div class="footer">
-    Zero-dep MCP tester · Presets powered by <a href="#" id="openHub">Moni Suite</a>
+    Zero-dep MCP tester · Presets powered by <a href="#" id="openHub">Moni Suite</a> · <a href="#" id="openSkills">DeFi Agent Skills</a>
   </div>
 
 <script nonce="${nonce}">
@@ -240,6 +347,7 @@ const PRESETS = ${presetsJson};
 let SAVED = ${savedJson};
 const INITIAL_CLOUD_KEY = ${cloudKeyJson};
 const PRO_URL = ${proUrlJson};
+const INITIAL_PENDING_CHECKOUT = ${pendingCheckoutJson};
 let state = {
   url: PRESETS[0].url,
   name: PRESETS[0].name,
@@ -251,16 +359,35 @@ let state = {
   activeView: "inspector",
   cloudKey: INITIAL_CLOUD_KEY,
   cloudMonitorsLoaded: false,
-  lastEdgeHash: ""
+  lastEdgeHash: "",
+  pendingCheckout: INITIAL_PENDING_CHECKOUT
 };
 
 const $ = (id) => document.getElementById(id);
 
+function clearEl(node) {
+  while (node.firstChild) node.removeChild(node.firstChild);
+}
+
+function setStatusMsg(node, kind, text, extraText) {
+  clearEl(node);
+  if (!text) return;
+  const sp = document.createElement("span");
+  if (kind) sp.className = kind;
+  sp.textContent = String(text);
+  node.appendChild(sp);
+  if (extraText) {
+    const sp2 = document.createElement("span");
+    sp2.textContent = String(extraText);
+    node.appendChild(sp2);
+  }
+}
+
 function switchView(view) {
   state.activeView = view;
   const isCloud = view === "cloud";
-  $("panelInspector").style.display = isCloud ? "none" : "block";
-  $("panelCloud").style.display = isCloud ? "block" : "none";
+  $("panelInspector").classList.toggle("hidden", isCloud);
+  $("panelCloud").classList.toggle("hidden", !isCloud);
   for (const tab of document.querySelectorAll("#mainNav .nav-tab")) {
     const active = tab.dataset.view === view;
     tab.classList.toggle("active", active);
@@ -287,7 +414,7 @@ for (const tab of document.querySelectorAll("#mainNav .nav-tab")) {
 
 function renderPresets() {
   const el = $("presets");
-  el.innerHTML = "";
+  clearEl(el);
   const all = [...PRESETS, ...SAVED.map((u, i) => ({ id: "saved-" + i, name: u.name || ("Custom " + (i + 1)), url: u.url }))];
   for (const p of all) {
     const b = document.createElement("button");
@@ -321,14 +448,14 @@ function doConnect() {
   if (!url) return;
   state.url = url;
   $("btnConnect").disabled = true;
-  $("status").innerHTML = "Connecting to MCP endpoint...";
+  $("status").textContent = "Connecting to MCP endpoint...";
   vscode.postMessage({ type: "probe", url, bearerToken: $("token").value });
   refreshConfig();
 }
 
 function selectTool(tool) {
   state.selectedTool = tool;
-  $("runnerCard").style.display = "block";
+  $("runnerCard").classList.remove("hidden");
   $("activeToolName").textContent = tool.name;
   vscode.postMessage({ type: "sampleArgs", inputSchema: tool.inputSchema });
   $("callMeta").textContent = "";
@@ -338,9 +465,9 @@ function selectTool(tool) {
 
 function renderTools() {
   const list = $("toolList");
-  list.innerHTML = "";
+  clearEl(list);
   $("toolCount").textContent = String(state.tools.length);
-  $("toolsCard").style.display = state.tools.length ? "block" : "none";
+  $("toolsCard").classList.toggle("hidden", state.tools.length === 0);
   for (const t of state.tools) {
     const div = document.createElement("div");
     div.className = "tool-item" + (state.selectedTool && state.selectedTool.name === t.name ? " selected" : "");
@@ -368,7 +495,7 @@ $("btnRun").onclick = () => {
   try {
     parsedArgs = JSON.parse($("argsInput").value || "{}");
   } catch (e) {
-    $("callMeta").innerHTML = '<span class="err">Invalid JSON arguments: ' + e.message + '</span>';
+    setStatusMsg($("callMeta"), "err", "Invalid JSON arguments: " + e.message);
     return;
   }
   $("btnRun").disabled = true;
@@ -385,6 +512,7 @@ $("btnRun").onclick = () => {
 $("btnCopyRes").onclick = () => vscode.postMessage({ type: "copyText", text: state.lastOutput || $("callOutput").textContent });
 $("btnCopyCfg").onclick = () => vscode.postMessage({ type: "copyText", text: $("cfgSnippet").textContent });
 $("openHub").onclick = (e) => { e.preventDefault(); vscode.postMessage({ type: "openExternal", url: "https://monis.dpdns.org" }); };
+$("openSkills").onclick = (e) => { e.preventDefault(); vscode.postMessage({ type: "openExternal", url: "https://github.com/adityawirawan002/defi-agent-skills" }); };
 $("btnUseCurrent").onclick = () => {
   const cur = $("url").value.trim() || state.url;
   $("cwCheckUrl").value = cur;
@@ -395,7 +523,7 @@ $("btnEdgeCheck").onclick = () => {
   if (!target) return;
   $("cwCheckUrl").value = target;
   $("btnEdgeCheck").disabled = true;
-  $("cwHashWrap").style.display = "none";
+  $("cwHashWrap").classList.add("hidden");
   $("cwCheckStatus").textContent = "Running Cloudflare edge probe...";
   vscode.postMessage({ type: "cloudEdgeCheck", url: target });
 };
@@ -413,7 +541,8 @@ $("btnCwClearKey").onclick = () => {
   $("cwApiKey").value = "";
   state.cloudKey = "";
   state.cloudMonitorsLoaded = false;
-  $("cwProBody").style.display = "none";
+  $("cwProBody").classList.add("hidden");
+  renderProActiveBadge(null);
   $("cwProStatus").textContent = "Key cleared.";
   vscode.postMessage({ type: "cloudSaveKey", apiKey: "" });
 };
@@ -426,11 +555,7 @@ $("btnCwAddMon").onclick = () => {
   if (!state.cloudKey) return;
   const url = $("cwMonUrl").value.trim();
   if (!url) {
-    $("cwAddStatus").innerHTML = "";
-    const sp = document.createElement("span");
-    sp.className = "err";
-    sp.textContent = "Enter an https:// MCP URL to monitor.";
-    $("cwAddStatus").appendChild(sp);
+    setStatusMsg($("cwAddStatus"), "err", "Enter an https:// MCP URL to monitor.");
     return;
   }
   $("btnCwAddMon").disabled = true;
@@ -447,20 +572,112 @@ $("btnCwAddMon").onclick = () => {
   });
 };
 
+function renderProActiveBadge(status) {
+  const el = $("cwProActiveBadge");
+  if (!el) return;
+  clearEl(el);
+  if (!status || !status.active) {
+    el.classList.add("hidden");
+    return;
+  }
+  const plan = String(status.plan || "Pro");
+  const chain = String(status.chain || "usdc");
+  const days = Number.isFinite(Number(status.daysRemaining)) ? Number(status.daysRemaining) : 0;
+  setStatusMsg(el, "ok", "Pro Active: " + plan + " (" + chain + ") — " + days + "d left");
+  el.classList.remove("hidden");
+}
+
+function renderPendingCheckout(intent) {
+  state.pendingCheckout = intent || null;
+  const box = $("proQuoteBox");
+  const clearBtn = $("btnProClearQuote");
+  if (!intent) {
+    box.classList.add("hidden");
+    clearBtn.classList.add("hidden");
+    return;
+  }
+  $("proChain").value = intent.chain || "base";
+  $("proPlan").value = intent.plan || "30d";
+  $("proQuoteAmount").textContent = String(intent.exactAmountUsdc || "") + " USDC";
+  const chainName = intent.chain === "solana" ? "Solana" : intent.chain === "arbitrum" ? "Arbitrum" : "Base";
+  $("proQuoteChainLabel").textContent = chainName + " USDC Receiver";
+  $("proQuoteReceiver").textContent = String(intent.receiver || "");
+  const expText = intent.expiresAt ? " Expires " + String(intent.expiresAt).slice(11, 19) + " UTC." : "";
+  $("proQuoteExpiry").textContent = "Send the exact 6-decimal amount to cryptographically bind your session." + expText;
+  box.classList.remove("hidden");
+  clearBtn.classList.remove("hidden");
+  $("proCheckoutDetails").open = true;
+}
+
+$("btnProQuote").onclick = () => {
+  $("btnProQuote").disabled = true;
+  setStatusMsg($("proQuoteStatus"), "", "Generating bound 6-decimal USDC quote...");
+  vscode.postMessage({
+    type: "proCheckout",
+    chain: $("proChain").value,
+    plan: $("proPlan").value,
+    payerAddress: $("proPayer").value.trim()
+  });
+};
+$("btnProClearQuote").onclick = () => {
+  $("proTxHash").value = "";
+  clearEl($("proQuoteStatus"));
+  clearEl($("proActivateStatus"));
+  renderPendingCheckout(null);
+  vscode.postMessage({ type: "proClearCheckout" });
+};
+$("btnCopyProAmount").onclick = () => {
+  if (state.pendingCheckout && state.pendingCheckout.exactAmountUsdc) {
+    vscode.postMessage({ type: "copyText", text: String(state.pendingCheckout.exactAmountUsdc) });
+  }
+};
+$("btnCopyProReceiver").onclick = () => {
+  if (state.pendingCheckout && state.pendingCheckout.receiver) {
+    vscode.postMessage({ type: "copyText", text: String(state.pendingCheckout.receiver) });
+  }
+};
+$("btnProPayWallet").onclick = () => {
+  const c = state.pendingCheckout;
+  if (!c || !c.receiver) return;
+  const micros = c.exactAmountMicros || Math.round(Number(c.exactAmountUsdc || 0) * 1e6);
+  const qs = new URLSearchParams({
+    payChain: String(c.chain || "base"),
+    payMicros: String(micros),
+    payTo: String(c.receiver),
+    payAmount: String(c.exactAmountUsdc || ""),
+    payPlan: String(c.plan || "30d"),
+    payIntent: String(c.intentId || "ide_handoff")
+  });
+  vscode.postMessage({ type: "openExternal", url: "https://monitor.monis.dpdns.org/?" + qs.toString() });
+};
+$("btnProActivate").onclick = () => {
+  const txHash = $("proTxHash").value.trim();
+  if (!txHash) {
+    setStatusMsg($("proActivateStatus"), "err", "Paste your on-chain txHash / transaction signature.");
+    return;
+  }
+  $("btnProActivate").disabled = true;
+  setStatusMsg($("proActivateStatus"), "", "Verifying on-chain USDC transfer...");
+  vscode.postMessage({
+    type: "proActivate",
+    intentId: state.pendingCheckout ? state.pendingCheckout.intentId : "",
+    txHash
+  });
+};
+
 function renderCloudMonitors(data) {
-  $("cwProBody").style.display = "block";
+  $("cwProBody").classList.remove("hidden");
   const exp = data.expiresAt ? String(data.expiresAt).slice(0, 10) : "";
   $("cwPlanMeta").textContent =
     "Plan " + (data.plan || "Pro") + (exp ? " · expires " + exp : "") +
     " · " + (data.monitorCount || 0) + "/" + (data.maxMonitors || 15) + " monitors";
 
   const list = $("cwMonitorList");
-  list.innerHTML = "";
+  clearEl(list);
   const monitors = Array.isArray(data.monitors) ? data.monitors : [];
   if (!monitors.length) {
     const empty = document.createElement("div");
-    empty.className = "subtle";
-    empty.style.margin = "0";
+    empty.className = "subtle m-0";
     empty.textContent = "No monitors yet. Add your first public MCP server below.";
     list.appendChild(empty);
     return;
@@ -481,9 +698,7 @@ function renderCloudMonitors(data) {
     title.appendChild(document.createTextNode(m.name || m.url));
 
     const delBtn = document.createElement("button");
-    delBtn.className = "ghost";
-    delBtn.style.padding = "2px 6px";
-    delBtn.style.fontSize = "10px";
+    delBtn.className = "ghost btn-xs";
     delBtn.textContent = "Delete";
     delBtn.onclick = () => {
       delBtn.disabled = true;
@@ -528,17 +743,24 @@ window.addEventListener("message", (event) => {
   if (msg.type === "probeResult") {
     $("btnConnect").disabled = false;
     if (msg.error) {
-      $("status").innerHTML = '<span class="err">' + msg.error + '</span>';
+      setStatusMsg($("status"), "err", msg.error);
       return;
     }
     const d = msg.data;
     state.tools = d.tools || [];
     state.sessionId = d.sessionId;
     state.name = (d.serverInfo && d.serverInfo.name) || state.name;
-    $("status").innerHTML =
-      '<span class="ok">Connected</span>' +
-      '<span>' + (d.serverInfo.name || "MCP") + ' ' + (d.serverInfo.version || "") + '</span>' +
-      '<span>init ' + d.initLatencyMs + 'ms · list ' + d.listLatencyMs + 'ms</span>';
+    clearEl($("status"));
+    const okS = document.createElement("span");
+    okS.className = "ok";
+    okS.textContent = "Connected";
+    const infoS = document.createElement("span");
+    infoS.textContent = (d.serverInfo.name || "MCP") + " " + (d.serverInfo.version || "");
+    const latS = document.createElement("span");
+    latS.textContent = "init " + d.initLatencyMs + "ms · list " + d.listLatencyMs + "ms";
+    $("status").appendChild(okS);
+    $("status").appendChild(infoS);
+    $("status").appendChild(latS);
     renderTools();
     if (state.tools.length) selectTool(state.tools[0]);
     refreshConfig();
@@ -547,10 +769,10 @@ window.addEventListener("message", (event) => {
   } else if (msg.type === "callResult") {
     $("btnRun").disabled = false;
     if (msg.error) {
-      $("callMeta").innerHTML = '<span class="err">' + msg.error + '</span>';
+      setStatusMsg($("callMeta"), "err", msg.error);
       return;
     }
-    $("callMeta").innerHTML = '<span class="ok">HTTP ' + msg.data.status + '</span><span>' + msg.data.latencyMs + 'ms</span>';
+    setStatusMsg($("callMeta"), "ok", "HTTP " + msg.data.status, msg.data.latencyMs + "ms");
     const text = JSON.stringify(msg.data.result, null, 2);
     state.lastOutput = text;
     $("callOutput").textContent = text;
@@ -562,20 +784,14 @@ window.addEventListener("message", (event) => {
   } else if (msg.type === "cloudEdgeCheckResult") {
     $("btnEdgeCheck").disabled = false;
     const box = $("cwCheckStatus");
-    box.innerHTML = "";
+    clearEl(box);
     if (msg.error) {
-      const sp = document.createElement("span");
-      sp.className = "err";
-      sp.textContent = msg.error;
-      box.appendChild(sp);
+      setStatusMsg(box, "err", msg.error);
       return;
     }
     const d = msg.data || {};
     if (!d.ok) {
-      const sp = document.createElement("span");
-      sp.className = "err";
-      sp.textContent = "Unreachable: " + (d.error || "Edge probe failed");
-      box.appendChild(sp);
+      setStatusMsg(box, "err", "Unreachable: " + (d.error || "Edge probe failed"));
       return;
     }
     const okSp = document.createElement("span");
@@ -588,23 +804,27 @@ window.addEventListener("message", (event) => {
     if (d.schemaHash) {
       state.lastEdgeHash = d.schemaHash;
       $("cwHashValue").textContent = "schemaHash: " + d.schemaHash;
-      $("cwHashWrap").style.display = "block";
+      $("cwHashWrap").classList.remove("hidden");
     }
   } else if (msg.type === "cloudKeyCleared") {
     $("btnCwSaveKey").disabled = false;
     state.cloudKey = "";
     state.cloudMonitorsLoaded = false;
-    $("cwProBody").style.display = "none";
+    $("cwProBody").classList.add("hidden");
+    renderProActiveBadge(null);
     $("cwProStatus").textContent = "Key cleared.";
+  } else if (msg.type === "proStatusResult") {
+    if (msg.data && msg.data.active) {
+      renderProActiveBadge(msg.data);
+    } else {
+      renderProActiveBadge(null);
+    }
   } else if (msg.type === "cloudMonitorsResult") {
     $("btnCwSaveKey").disabled = false;
     const st = $("cwProStatus");
-    st.innerHTML = "";
+    clearEl(st);
     if (msg.error) {
-      const sp = document.createElement("span");
-      sp.className = "err";
-      sp.textContent = msg.error;
-      st.appendChild(sp);
+      setStatusMsg(st, "err", msg.error);
       return;
     }
     if (msg.savedKey) {
@@ -612,38 +832,54 @@ window.addEventListener("message", (event) => {
       $("cwApiKey").value = msg.savedKey;
     }
     state.cloudMonitorsLoaded = true;
-    const okSp = document.createElement("span");
-    okSp.className = "ok";
-    okSp.textContent = "Connected to MCP Watch Cloud";
-    st.appendChild(okSp);
+    setStatusMsg(st, "ok", "Connected to MCP Watch Cloud");
     renderCloudMonitors(msg.data || {});
   } else if (msg.type === "cloudAddMonitorResult") {
     $("btnCwAddMon").disabled = false;
     const st = $("cwAddStatus");
-    st.innerHTML = "";
+    clearEl(st);
     if (msg.error) {
-      const sp = document.createElement("span");
-      sp.className = "err";
-      sp.textContent = msg.error;
-      st.appendChild(sp);
+      setStatusMsg(st, "err", msg.error);
       return;
     }
     $("cwMonName").value = "";
-    const okSp = document.createElement("span");
-    okSp.className = "ok";
-    okSp.textContent = "Monitor added.";
-    st.appendChild(okSp);
+    setStatusMsg(st, "ok", "Monitor added.");
     renderCloudMonitors(msg.data || {});
   } else if (msg.type === "cloudDeleteMonitorResult") {
     if (msg.error) {
-      $("cwProStatus").innerHTML = "";
-      const sp = document.createElement("span");
-      sp.className = "err";
-      sp.textContent = msg.error;
-      $("cwProStatus").appendChild(sp);
+      setStatusMsg($("cwProStatus"), "err", msg.error);
       return;
     }
     renderCloudMonitors(msg.data || {});
+  } else if (msg.type === "proCheckoutResult") {
+    $("btnProQuote").disabled = false;
+    if (msg.error) {
+      setStatusMsg($("proQuoteStatus"), "err", msg.error);
+      return;
+    }
+    setStatusMsg($("proQuoteStatus"), "ok", "Exact quote bound & saved locally.");
+    renderPendingCheckout(msg.data);
+  } else if (msg.type === "proCheckoutCleared") {
+    renderPendingCheckout(null);
+  } else if (msg.type === "proActivateResult") {
+    $("btnProActivate").disabled = false;
+    if (msg.error) {
+      setStatusMsg($("proActivateStatus"), "err", msg.error);
+      return;
+    }
+    const act = msg.activated || {};
+    if (act.apiKey) {
+      state.cloudKey = act.apiKey;
+      $("cwApiKey").value = act.apiKey;
+    }
+    $("proTxHash").value = "";
+    renderPendingCheckout(null);
+    $("proCheckoutDetails").open = false;
+    setStatusMsg($("cwProStatus"), "ok", "Pro key activated & saved (" + (act.plan || "Pro") + ")!");
+    if (msg.monitorsData) {
+      state.cloudMonitorsLoaded = true;
+      renderCloudMonitors(msg.monitorsData);
+    }
   }
 });
 
@@ -652,6 +888,10 @@ $("cwCheckUrl").value = state.url;
 $("cwMonUrl").value = state.url;
 if (state.cloudKey) {
   $("cwApiKey").value = state.cloudKey;
+  vscode.postMessage({ type: "proStatus", apiKey: state.cloudKey });
+}
+if (state.pendingCheckout) {
+  renderPendingCheckout(state.pendingCheckout);
 }
 renderPresets();
 refreshConfig();
