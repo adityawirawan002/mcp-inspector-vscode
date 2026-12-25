@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.4 — 2026-12-25
+- Synced all 6 Official DeFi MCP preset descriptions with live Wave 11–20 capabilities: **Sharp Polymarket** (11 tools incl. **89 Perps** `/perps` & **Copy Whales** `/copy-whales`), **Solana Rug-Swap** (Top-50 Solana Rug-Shield), **AgentRoute 59-Chain** (40 Bridge Corridors), **FundingRadar** (8-Venue), **CrossArb**, and **LoopGuard**.
+- Added footer quick links to [`adityawirawan002.github.io/defi-agent-tools/`](https://adityawirawan002.github.io/defi-agent-tools/) and [`sharp.monis.dpdns.org/perps`](https://sharp.monis.dpdns.org/perps), plus README links for `@moni73/sharp-poly-cli@1.4.0`, `@moni73/defi-agent-tools@1.2.0`, and [`huggingface.co/Moni73`](https://huggingface.co/Moni73).
+
 ## 1.3.3 — 2026-12-25
 - Added **Solana Rug-Swap** (`https://swap.monis.dpdns.org/mcp`) as a 1-click keyless Official MCP preset alongside **Sharp Polymarket** (`https://sharp.monis.dpdns.org/mcp`) and **AgentRoute 59-Chain** (`https://route.monis.dpdns.org/mcp`) — now **7 live keyless MCP presets**.
 - Added quick link to [`adityawirawan002/defi-agent-skills`](https://github.com/adityawirawan002/defi-agent-skills) in the sidebar footer and README.

@@ -288,6 +288,13 @@ test("renderWebviewHtml keeps Inspector default unobstructed, includes 2-step Pr
   assert.ok(presetUrls.includes("https://sharp.monis.dpdns.org/mcp"));
   assert.ok(presetUrls.includes("https://swap.monis.dpdns.org/mcp"));
   assert.ok(presetUrls.includes("https://route.monis.dpdns.org/mcp"));
+  assert.ok(presetUrls.includes("https://funding.monis.dpdns.org/mcp"));
+  assert.ok(presetUrls.includes("https://arb.monis.dpdns.org/mcp"));
+  assert.ok(presetUrls.includes("https://yield.monis.dpdns.org/mcp"));
+  assert.match(PRESET_SERVERS.find((p) => p.id === "sharp").tag, /11 Tools.*89 Perps/);
+  assert.match(PRESET_SERVERS.find((p) => p.id === "funding-radar").tag, /8-Venue/);
+  assert.match(html, /adityawirawan002\.github\.io\/defi-agent-tools\//);
+  assert.match(html, /sharp\.monis\.dpdns\.org\/perps/);
   assert.match(html, /adityawirawan002\/defi-agent-skills/);
   assert.match(html, /data-view="inspector"/);
   assert.match(html, /Cloud Watch <span class="pro-pill">Pro<\/span>/);

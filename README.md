@@ -13,16 +13,19 @@ Inspect, test, and benchmark any **Model Context Protocol (MCP 2025-03-26 / 2024
   - **Optional Pro 24×7 Uptime & Schema-Drift Watch** (`$5 / 30d` or `$12 / 90d` Base/Solana USDC at `https://monitor.monis.dpdns.org/#pro`, zero signup/KYC): Paste an `mcpw_...` key to view, add, and delete live 10-minute cloud monitors with Discord, Slack, Telegram, or JSON webhook alerts right inside your editor. The same Pro key also unlocks **24×7 HTTP uptime, Cron heartbeats, Webhook forwarding, Page Diff, and Hosted Status Pages**.
 - **7 Built-In Live Keyless Official MCP Presets** (zero signup, zero API key — 1-click connect inside the Inspector sidebar):
   - **Moni Watch Cloud (DevOps)** (`https://monitor.monis.dpdns.org/mcp`) — Free keyless DevOps MCP tools: Webhook Catcher, HTTP Security Probe, DNS/DMARC Audit, Page Diff, and URL-to-Markdown Reader
-  - **Sharp Polymarket** (`https://sharp.monis.dpdns.org/mcp`, Official MCP `io.github.adityawirawan002/sharp-polymarket`, CLI `npx @moni73/sharp-poly-cli`) — Polymarket CLOB V2 order builder, whale clusters & live UMA Optimistic Oracle disputes (10 tools)
-  - **Solana Rug-Swap** (`https://swap.monis.dpdns.org/mcp`, Official MCP `io.github.adityawirawan002/solana-rug-swap`, CLI `npx @moni73/solana-rug-swap-mcp`) — Solana Rug-Shield safety checks + Jupiter Ultra V2 swap quotes & plans (4 tools)
-  - **AgentRoute 59-Chain** (`https://route.monis.dpdns.org/mcp`, Official MCP `io.github.adityawirawan002/agentroute`, Widget `npx @moni73/swap-widget`) — 59-chain bridge (Relay.link + deBridge DLN) & CoW MEV-protected swap quotes (8 tools)
+  - **Sharp Polymarket** (`https://sharp.monis.dpdns.org/mcp`, Official MCP `io.github.adityawirawan002/sharp-polymarket`, CLI `npx @moni73/sharp-poly-cli@1.4.0`) — 11 tools including **89 Perps** ([`/perps`](https://sharp.monis.dpdns.org/perps)), **Copy Whales** ([`/copy-whales`](https://sharp.monis.dpdns.org/copy-whales)), Polymarket CLOB V2 order builder, whale clusters & live UMA Optimistic Oracle disputes
+  - **Solana Rug-Swap** (`https://swap.monis.dpdns.org/mcp`, Official MCP `io.github.adityawirawan002/solana-rug-swap`, CLI `npx @moni73/solana-rug-swap-mcp`) — **Top-50 Solana Rug-Shield** safety scanner ([`swap.monis.dpdns.org`](https://swap.monis.dpdns.org)) + Jupiter Ultra V2 swap quotes & plans
+  - **AgentRoute 59-Chain** (`https://route.monis.dpdns.org/mcp`, Official MCP `io.github.adityawirawan002/agentroute`, Widget `npx @moni73/swap-widget`) — 59-chain routing across **40 Bridge Corridors** (Relay.link + deBridge DLN) & CoW MEV-protected swap quotes
   - **CrossArb** (`https://arb.monis.dpdns.org/mcp`) — Polymarket × Kalshi cross-venue arbitrage net of taker fees
-  - **FundingRadar** (`https://funding.monis.dpdns.org/mcp`) — 7-venue perpetual funding-rate spreads
+  - **FundingRadar** (`https://funding.monis.dpdns.org/mcp`) — **8-venue** perpetual funding-rate spreads
   - **LoopGuard** (`https://yield.monis.dpdns.org/mcp`) — Pendle PT × Morpho leveraged yield & utilization kink alerts
 
 ## Agent Skills & CLI Ecosystem
 
+- **DeFi Agent Tools Portal & SDK**: [`adityawirawan002.github.io/defi-agent-tools/`](https://adityawirawan002.github.io/defi-agent-tools/) · `npx @moni73/defi-agent-tools@1.2.0`
+- **Sharp 89-Market Perps & Copy Whales**: [`sharp.monis.dpdns.org/perps`](https://sharp.monis.dpdns.org/perps) · [`sharp.monis.dpdns.org/copy-whales`](https://sharp.monis.dpdns.org/copy-whales) · `npx @moni73/sharp-poly-cli@1.4.0`
 - **DeFi Agent Skills Pack**: [`adityawirawan002/defi-agent-skills`](https://github.com/adityawirawan002/defi-agent-skills) — ready-to-install agent skills for Polymarket CLOB V2, Solana Rug-Shield swaps, and 59-chain cross-chain routing.
+- **Hugging Face Spaces & Dataset**: [`huggingface.co/Moni73`](https://huggingface.co/Moni73)
 
 ## Commands
 

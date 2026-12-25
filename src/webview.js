@@ -338,7 +338,7 @@ pre {
   </div>
 
   <div class="footer">
-    Zero-dep MCP tester · Presets powered by <a href="#" id="openHub">Moni Suite</a> · <a href="#" id="openSkills">DeFi Agent Skills</a>
+    Zero-dep MCP tester · <a href="#" id="openHub">Moni Suite</a> · <a href="#" id="openPerps">Sharp Perps</a> · <a href="#" id="openAgentTools">DeFi Agent Tools</a> · <a href="#" id="openSkills">DeFi Agent Skills</a>
   </div>
 
 <script nonce="${nonce}">
@@ -512,6 +512,8 @@ $("btnRun").onclick = () => {
 $("btnCopyRes").onclick = () => vscode.postMessage({ type: "copyText", text: state.lastOutput || $("callOutput").textContent });
 $("btnCopyCfg").onclick = () => vscode.postMessage({ type: "copyText", text: $("cfgSnippet").textContent });
 $("openHub").onclick = (e) => { e.preventDefault(); vscode.postMessage({ type: "openExternal", url: "https://monis.dpdns.org" }); };
+$("openPerps").onclick = (e) => { e.preventDefault(); vscode.postMessage({ type: "openExternal", url: "https://sharp.monis.dpdns.org/perps" }); };
+$("openAgentTools").onclick = (e) => { e.preventDefault(); vscode.postMessage({ type: "openExternal", url: "https://adityawirawan002.github.io/defi-agent-tools/" }); };
 $("openSkills").onclick = (e) => { e.preventDefault(); vscode.postMessage({ type: "openExternal", url: "https://github.com/adityawirawan002/defi-agent-skills" }); };
 $("btnUseCurrent").onclick = () => {
   const cur = $("url").value.trim() || state.url;

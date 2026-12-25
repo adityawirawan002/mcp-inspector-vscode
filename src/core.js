@@ -29,7 +29,7 @@ const PRESET_SERVERS = [
     name: "Sharp Polymarket",
     url: "https://sharp.monis.dpdns.org/mcp",
     home: "https://sharp.monis.dpdns.org",
-    tag: "Polymarket CLOB V2, Whales & UMA Disputes",
+    tag: "11 Tools: 89 Perps, Copy Whales, CLOB V2 & UMA Disputes",
     auth: "Keyless"
   },
   {
@@ -37,7 +37,7 @@ const PRESET_SERVERS = [
     name: "Solana Rug-Swap",
     url: "https://swap.monis.dpdns.org/mcp",
     home: "https://swap.monis.dpdns.org",
-    tag: "Solana Rug-Shield + Jupiter Ultra V2",
+    tag: "Top-50 Solana Rug-Shield + Jupiter Ultra V2",
     auth: "Keyless"
   },
   {
@@ -45,7 +45,7 @@ const PRESET_SERVERS = [
     name: "AgentRoute 59-Chain",
     url: "https://route.monis.dpdns.org/mcp",
     home: "https://route.monis.dpdns.org",
-    tag: "59-Chain Bridge (Relay+deBridge) & Swap",
+    tag: "59-Chain, 40 Bridge Corridors & CoW Swap",
     auth: "Keyless"
   },
   {
@@ -61,7 +61,7 @@ const PRESET_SERVERS = [
     name: "FundingRadar",
     url: "https://funding.monis.dpdns.org/mcp",
     home: "https://funding.monis.dpdns.org",
-    tag: "7-Venue Perp Funding Spreads",
+    tag: "8-Venue Perp Funding Spreads",
     auth: "Keyless"
   },
   {
