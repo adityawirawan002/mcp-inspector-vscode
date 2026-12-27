@@ -8,6 +8,8 @@ const {
   buildSampleArgs,
   generateClientConfig,
   validateEndpointUrl,
+  validateHttpsUrl,
+  extractActionableUrls,
   validateProApiKey,
   runCloudEdgeCheck,
   listCloudMonitors,
@@ -112,7 +114,8 @@ class McpInspectorViewProvider {
             bearerToken: msg.bearerToken,
             sessionId: msg.sessionId
           });
-          webviewView.webview.postMessage({ type: "callResult", data });
+          const actionLinks = extractActionableUrls(data && data.result);
+          webviewView.webview.postMessage({ type: "callResult", data, actionLinks });
         } catch (err) {
           webviewView.webview.postMessage({ type: "callResult", error: String(err.message || err) });
         }
@@ -143,10 +146,10 @@ class McpInspectorViewProvider {
         vscode.window.showInformationMessage("Copied to clipboard.");
       } else if (msg.type === "openExternal") {
         try {
-          const safe = validateEndpointUrl(msg.url);
+          const safe = validateHttpsUrl(msg.url);
           await vscode.env.openExternal(vscode.Uri.parse(safe));
         } catch {
-          // ignore invalid URL
+          // ignore non-https or invalid URL
         }
       } else if (msg.type === "cloudEdgeCheck") {
         try {

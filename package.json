@@ -1,8 +1,8 @@
 {
   "name": "mcp-inspector-client",
   "displayName": "MCP Inspector & Client — Streamable HTTP Tester",
-  "description": "Zero-dependency Model Context Protocol (MCP 2025-03-26) Streamable HTTP inspector, interactive tool runner, latency profiler, and Cursor/VS Code/Claude config generator with 7 live keyless Official MCP presets (including 89 Perps, Copy Whales, 8-Venue Funding & 40 Bridge Corridors).",
-  "version": "1.3.4",
+  "description": "Zero-dependency Model Context Protocol (MCP 2025-03-26) Streamable HTTP inspector, interactive tool runner with Actionable Execution URL pills, latency profiler, and IDE config generator with 8 live keyless Official MCP presets (including SOLQUANT-402 x402, 89 Perps, Copy Whales, 8-Venue Funding & 40 Bridge Corridors).",
+  "version": "1.3.5",
   "publisher": "adityawirawan002",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -40,7 +40,8 @@
     "devops",
     "dns",
     "defi",
-    "polymarket"
+    "polymarket",
+    "x402"
   ],
   "activationEvents": [
     "onView:mcpInspector.sidebarView",

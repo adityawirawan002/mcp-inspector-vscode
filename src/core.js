@@ -71,8 +71,36 @@ const PRESET_SERVERS = [
     home: "https://yield.monis.dpdns.org",
     tag: "Pendle PT x Morpho Yield & Kinks",
     auth: "Keyless"
+  },
+  {
+    id: "solquant-402",
+    name: "SOLQUANT-402 (x402)",
+    url: "https://x402.monis.dpdns.org/mcp",
+    home: "https://x402.monis.dpdns.org",
+    tag: "12-Tool Solana & Perps Quant x402 MCP",
+    auth: "Keyless / x402"
   }
 ];
+
+const MAX_ACTIONABLE_URLS = 6;
+
+const ACTIONABLE_URL_LABELS = Object.freeze({
+  quickTradeUrl: "Quick Trade",
+  copyWhaleUrl: "Copy Whale",
+  executeUrl: "Execute",
+  corridorUrl: "Bridge Corridor",
+  swapUrl: "Swap",
+  fundingUrl: "Funding",
+  perpsTradeUrl: "Trade Perps",
+  tradePolymarketUrl: "Trade Polymarket",
+  terminalUrl: "Terminal",
+  scannerUrl: "Scanner",
+  simulatorUrl: "Simulator",
+  bridgeUrl: "Bridge"
+});
+
+const ACTIONABLE_URL_KEYS = Object.freeze(Object.keys(ACTIONABLE_URL_LABELS));
+const ACTIONABLE_KEY_SET = new Set(ACTIONABLE_URL_KEYS);
 
 function validateEndpointUrl(rawUrl) {
   const trimmed = String(rawUrl || "").trim();
@@ -87,6 +115,114 @@ function validateEndpointUrl(rawUrl) {
     throw new Error("Only http:// and https:// MCP endpoints are supported.");
   }
   return parsed.toString();
+}
+
+function validateHttpsUrl(rawUrl) {
+  const trimmed = String(rawUrl || "").trim();
+  if (!trimmed) throw new Error("HTTPS URL is required.");
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(`Invalid URL: ${trimmed}`);
+  }
+  if (parsed.protocol !== "https:" || !parsed.hostname) {
+    throw new Error("Only https:// URLs are allowed.");
+  }
+  return parsed.toString();
+}
+
+function normalizeHttpsUrl(rawUrl) {
+  if (typeof rawUrl !== "string") return null;
+  try {
+    return validateHttpsUrl(rawUrl);
+  } catch {
+    return null;
+  }
+}
+
+function tryParseJsonValue(rawText) {
+  if (typeof rawText !== "string") return null;
+  const trimmed = rawText.trim();
+  if (!trimmed || (trimmed[0] !== "{" && trimmed[0] !== "[")) return null;
+  try {
+    const parsed = JSON.parse(trimmed);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function extractActionableUrls(toolCallResult, maxCount = MAX_ACTIONABLE_URLS) {
+  const limit = Number.isInteger(maxCount) && maxCount > 0 ? Math.min(maxCount, MAX_ACTIONABLE_URLS) : MAX_ACTIONABLE_URLS;
+  if (!toolCallResult || typeof toolCallResult !== "object") return [];
+
+  const items = [];
+  const seenUrls = new Set();
+  const labelCounts = new Map();
+
+  const addUrl = (key, rawValue, parentKey) => {
+    if (items.length >= limit) return;
+    const safeUrl = normalizeHttpsUrl(rawValue);
+    if (!safeUrl || seenUrls.has(safeUrl)) return;
+    seenUrls.add(safeUrl);
+    const baseLabel =
+      ACTIONABLE_URL_LABELS[key] ||
+      (key === "url" && parentKey === "paid" ? "Paid x402" : "Open Link");
+    const count = (labelCounts.get(baseLabel) || 0) + 1;
+    labelCounts.set(baseLabel, count);
+    const label = count > 1 ? `${baseLabel} #${count}` : baseLabel;
+    items.push({ key, label, url: safeUrl });
+  };
+
+  const walk = (node, depth, parentKey, visited) => {
+    if (items.length >= limit || !node || typeof node !== "object" || depth > 12) return;
+    if (visited.has(node)) return;
+    visited.add(node);
+
+    if (Array.isArray(node)) {
+      for (const el of node) {
+        if (items.length >= limit) break;
+        walk(el, depth + 1, parentKey, visited);
+      }
+      return;
+    }
+
+    for (const [key, value] of Object.entries(node)) {
+      if (items.length >= limit) break;
+      const isActionableKey =
+        ACTIONABLE_KEY_SET.has(key) ||
+        (key === "url" && (depth === 0 || parentKey === "paid"));
+      if (isActionableKey && typeof value === "string") {
+        addUrl(key, value, parentKey);
+      } else if (value && typeof value === "object") {
+        walk(value, depth + 1, key, visited);
+      }
+    }
+  };
+
+  const roots = [];
+  if (toolCallResult.structuredContent && typeof toolCallResult.structuredContent === "object") {
+    roots.push(toolCallResult.structuredContent);
+  }
+  if (Array.isArray(toolCallResult.content)) {
+    for (const block of toolCallResult.content) {
+      if (block && typeof block === "object" && typeof block.text === "string") {
+        const parsed = tryParseJsonValue(block.text);
+        if (parsed) roots.push(parsed);
+      }
+    }
+  }
+  if (roots.length === 0) {
+    roots.push(toolCallResult);
+  }
+
+  for (const root of roots) {
+    if (items.length >= limit) break;
+    walk(root, 0, null, new Set());
+  }
+
+  return items;
 }
 
 function parseSseOrJson(rawText, contentType = "") {
@@ -120,7 +256,7 @@ async function sendMcpRpc(endpointUrl, method, params = {}, options = {}) {
     "content-type": "application/json",
     "accept": "application/json, text/event-stream",
     "mcp-protocol-version": PROTOCOL_VERSION,
-    "user-agent": "MCP-Inspector-Client/1.2 (+https://monis.dpdns.org)"
+    "user-agent": "MCP-Inspector-Client/1.3.5 (+https://monis.dpdns.org)"
   };
   if (options.bearerToken) {
     headers["authorization"] = `Bearer ${String(options.bearerToken).trim()}`;
@@ -164,7 +300,7 @@ async function probeMcpServer(endpointUrl, options = {}) {
     {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: {},
-      clientInfo: { name: "mcp-inspector-client", version: "1.2.0" }
+      clientInfo: { name: "mcp-inspector-client", version: "1.3.5" }
     },
     { ...options, id: 1 }
   );
@@ -279,7 +415,7 @@ async function cloudWatchRequest(path, options = {}) {
   const timeoutMs = Number(options.timeoutMs) || 15000;
   const headers = {
     "accept": "application/json",
-    "user-agent": "MCP-Inspector-Client/1.3.1 (+https://monis.dpdns.org)"
+    "user-agent": "MCP-Inspector-Client/1.3.5 (+https://monis.dpdns.org)"
   };
   if (options.apiKey) {
     headers["authorization"] = `Bearer ${validateProApiKey(options.apiKey)}`;
@@ -456,7 +592,11 @@ module.exports = {
   PRESET_SERVERS,
   CLOUD_WATCH_BASE_URL,
   CLOUD_WATCH_PRO_URL,
+  MAX_ACTIONABLE_URLS,
+  ACTIONABLE_URL_KEYS,
   validateEndpointUrl,
+  validateHttpsUrl,
+  extractActionableUrls,
   validateProApiKey,
   parseSseOrJson,
   sendMcpRpc,

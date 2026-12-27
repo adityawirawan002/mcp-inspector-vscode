@@ -171,6 +171,39 @@ pre {
   color: var(--muted);
   margin: 5px 0 6px;
 }
+.action-links-wrap {
+  margin-bottom: 6px;
+  padding: 6px 7px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+}
+.action-links-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.action-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.action-pill {
+  border: 1px solid var(--accent);
+  background: rgba(45, 212, 191, 0.12);
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.action-pill:hover {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
 </style>
 </head>
 <body>
@@ -209,6 +242,10 @@ pre {
       <button class="ghost" id="btnCopyRes">Copy Output</button>
     </div>
     <div id="callMeta" class="meta mb-4"></div>
+    <div id="actionLinksWrap" class="action-links-wrap hidden">
+      <div class="action-links-label">Actionable Execution URLs</div>
+      <div id="actionLinksBar" class="action-links"></div>
+    </div>
     <pre id="callOutput">Click Execute Tool to run live JSON-RPC tools/call.</pre>
   </div>
 
@@ -459,8 +496,47 @@ function selectTool(tool) {
   $("activeToolName").textContent = tool.name;
   vscode.postMessage({ type: "sampleArgs", inputSchema: tool.inputSchema });
   $("callMeta").textContent = "";
+  renderActionLinks([]);
   $("callOutput").textContent = "Ready to invoke " + tool.name + ".";
   renderTools();
+}
+
+function toSafeHttpsUrl(rawUrl) {
+  if (typeof rawUrl !== "string") return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" || !parsed.hostname) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function renderActionLinks(links) {
+  const wrap = $("actionLinksWrap");
+  const bar = $("actionLinksBar");
+  if (!wrap || !bar) return;
+  clearEl(bar);
+  const list = Array.isArray(links) ? links : [];
+  const seen = new Set();
+  let count = 0;
+  for (const item of list) {
+    if (count >= 6) break;
+    const safeUrl = toSafeHttpsUrl(item && item.url);
+    if (!safeUrl || seen.has(safeUrl)) continue;
+    seen.add(safeUrl);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "action-pill";
+    btn.textContent = String((item && item.label) || "Open Link") + " ↗";
+    btn.title = safeUrl;
+    btn.onclick = () => vscode.postMessage({ type: "openExternal", url: safeUrl });
+    bar.appendChild(btn);
+    count += 1;
+  }
+  wrap.classList.toggle("hidden", count === 0);
 }
 
 function renderTools() {
@@ -500,6 +576,7 @@ $("btnRun").onclick = () => {
   }
   $("btnRun").disabled = true;
   $("callMeta").textContent = "Executing " + state.selectedTool.name + "...";
+  renderActionLinks([]);
   vscode.postMessage({
     type: "callTool",
     url: $("url").value.trim(),
@@ -772,12 +849,14 @@ window.addEventListener("message", (event) => {
     $("btnRun").disabled = false;
     if (msg.error) {
       setStatusMsg($("callMeta"), "err", msg.error);
+      renderActionLinks([]);
       return;
     }
     setStatusMsg($("callMeta"), "ok", "HTTP " + msg.data.status, msg.data.latencyMs + "ms");
     const text = JSON.stringify(msg.data.result, null, 2);
     state.lastOutput = text;
     $("callOutput").textContent = text;
+    renderActionLinks(msg.actionLinks || []);
   } else if (msg.type === "configResult") {
     $("cfgSnippet").textContent = msg.snippet || "";
   } else if (msg.type === "savedServers") {

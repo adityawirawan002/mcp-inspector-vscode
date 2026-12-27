@@ -6,7 +6,11 @@ const {
   PRESET_SERVERS,
   CLOUD_WATCH_BASE_URL,
   CLOUD_WATCH_PRO_URL,
+  MAX_ACTIONABLE_URLS,
+  ACTIONABLE_URL_KEYS,
   validateEndpointUrl,
+  validateHttpsUrl,
+  extractActionableUrls,
   validateProApiKey,
   parseSseOrJson,
   probeMcpServer,
@@ -29,6 +33,120 @@ test("validateEndpointUrl accepts http/https and rejects non-http schemes", () =
   assert.equal(validateEndpointUrl("https://sharp.monis.dpdns.org/mcp"), "https://sharp.monis.dpdns.org/mcp");
   assert.throws(() => validateEndpointUrl("file:///etc/passwd"), /Only http/);
   assert.throws(() => validateEndpointUrl("javascript:alert(1)"), /Only http/);
+});
+
+test("validateHttpsUrl strictly allowlists https:// and rejects http/javascript/file/data/malformed URLs", () => {
+  assert.equal(validateHttpsUrl("https://sharp.monis.dpdns.org/perps"), "https://sharp.monis.dpdns.org/perps");
+  assert.throws(() => validateHttpsUrl("http://sharp.monis.dpdns.org/perps"), /Only https/);
+  assert.throws(() => validateHttpsUrl("javascript:alert(1)"), /Only https/);
+  assert.throws(() => validateHttpsUrl("file:///etc/passwd"), /Only https/);
+  assert.throws(() => validateHttpsUrl("data:text/html,<script>alert(1)</script>"), /Only https/);
+  assert.throws(() => validateHttpsUrl("not a valid url"), /Invalid URL/);
+  assert.throws(() => validateHttpsUrl(""), /required/i);
+});
+
+test("extractActionableUrls extracts https:// links from content[0].text & structuredContent, rejects unsafe schemes, deduplicates, and caps at 6", () => {
+  assert.equal(MAX_ACTIONABLE_URLS, 6);
+  assert.equal(ACTIONABLE_URL_KEYS.length, 12);
+
+  // 1. Unsafe schemes & malformed URLs rejected; non-paid nested url ignored; paid.url & top-level url accepted
+  const mixedPayload = {
+    url: "https://sharp.monis.dpdns.org/top-level",
+    metadata: {
+      url: "https://ignored.example.com/nested-non-paid"
+    },
+    paid: {
+      method: "GET",
+      url: "https://x402.monis.dpdns.org/x402/sol-price"
+    },
+    actions: [
+      { quickTradeUrl: "javascript:alert(1)" },
+      { copyWhaleUrl: "http://insecure.example.com/whale" },
+      { executeUrl: "file:///etc/passwd" },
+      { corridorUrl: "not-a-url" },
+      { swapUrl: "https://swap.monis.dpdns.org/?mint=So11111111111111111111111111111111111111112" },
+      { quickTradeUrl: "https://sharp.monis.dpdns.org/perps?market=BTC" },
+      // Duplicate of previous URL under another key
+      { perpsTradeUrl: "https://sharp.monis.dpdns.org/perps?market=BTC" }
+    ]
+  };
+
+  const fromText = extractActionableUrls({
+    content: [{ type: "text", text: JSON.stringify(mixedPayload) }]
+  });
+  assert.deepEqual(
+    fromText.map((x) => x.url),
+    [
+      "https://sharp.monis.dpdns.org/top-level",
+      "https://x402.monis.dpdns.org/x402/sol-price",
+      "https://swap.monis.dpdns.org/?mint=So11111111111111111111111111111111111111112",
+      "https://sharp.monis.dpdns.org/perps?market=BTC"
+    ]
+  );
+  assert.equal(fromText[1].label, "Paid x402");
+
+  // 2. Cap at 6 across all known actionable keys & deduplicate across structuredContent + content[0].text
+  const manyLinks = {
+    quickTradeUrl: "https://a.example.com/1",
+    copyWhaleUrl: "https://a.example.com/2",
+    executeUrl: "https://a.example.com/3",
+    corridorUrl: "https://a.example.com/4",
+    swapUrl: "https://a.example.com/5",
+    fundingUrl: "https://a.example.com/6",
+    perpsTradeUrl: "https://a.example.com/7",
+    tradePolymarketUrl: "https://a.example.com/8",
+    terminalUrl: "https://a.example.com/9",
+    scannerUrl: "https://a.example.com/10",
+    simulatorUrl: "https://a.example.com/11",
+    bridgeUrl: "https://a.example.com/12"
+  };
+  const capped = extractActionableUrls({
+    structuredContent: {
+      quickTradeUrl: "https://a.example.com/1",
+      bridgeUrl: "https://a.example.com/12"
+    },
+    content: [{ type: "text", text: JSON.stringify(manyLinks) }]
+  });
+  assert.equal(capped.length, 6);
+  assert.deepEqual(
+    capped.map((x) => x.url),
+    [
+      "https://a.example.com/1",
+      "https://a.example.com/12",
+      "https://a.example.com/2",
+      "https://a.example.com/3",
+      "https://a.example.com/4",
+      "https://a.example.com/5"
+    ]
+  );
+
+  // 3. Remaining actionable keys extracted when under cap
+  const secondHalf = extractActionableUrls({
+    structuredContent: {
+      perpsTradeUrl: "https://b.example.com/perps",
+      tradePolymarketUrl: "https://b.example.com/poly",
+      terminalUrl: "https://b.example.com/term",
+      scannerUrl: "https://b.example.com/scan",
+      simulatorUrl: "https://b.example.com/sim",
+      bridgeUrl: "https://b.example.com/bridge"
+    }
+  });
+  assert.equal(secondHalf.length, 6);
+  assert.deepEqual(secondHalf.map((x) => x.key), [
+    "perpsTradeUrl",
+    "tradePolymarketUrl",
+    "terminalUrl",
+    "scannerUrl",
+    "simulatorUrl",
+    "bridgeUrl"
+  ]);
+
+  // 4. Non-JSON text, empty results, and circular references handled safely
+  assert.deepEqual(extractActionableUrls({ content: [{ type: "text", text: "plain pong text" }] }), []);
+  assert.deepEqual(extractActionableUrls(null), []);
+  const cyclic = { executeUrl: "https://safe.example.com/run" };
+  cyclic.self = cyclic;
+  assert.deepEqual(extractActionableUrls({ structuredContent: cyclic }).map((x) => x.url), ["https://safe.example.com/run"]);
 });
 
 test("parseSseOrJson parses both JSON and text/event-stream MCP payloads", () => {
@@ -280,22 +398,29 @@ test("createProCheckout supports arbitrum and getProStatus calls GET /api/pro/st
 test("renderWebviewHtml keeps Inspector default unobstructed, includes 2-step Pro checkout, and enforces strict nonce CSP", () => {
   const html = renderWebviewHtml({}, [], "");
   const html2 = renderWebviewHtml({}, [], "");
-  assert.equal(PRESET_SERVERS.length, 7);
+  assert.equal(PRESET_SERVERS.length, 8);
   assert.equal(PRESET_SERVERS[0].id, "moni-watch");
   assert.equal(PRESET_SERVERS[0].name, "Moni Watch Cloud (DevOps)");
   assert.equal(PRESET_SERVERS[0].url, "https://monitor.monis.dpdns.org/mcp");
   const presetUrls = PRESET_SERVERS.map((p) => p.url);
+  assert.equal(new Set(presetUrls).size, 8);
+  assert.equal(new Set(PRESET_SERVERS.map((p) => p.id)).size, 8);
   assert.ok(presetUrls.includes("https://sharp.monis.dpdns.org/mcp"));
   assert.ok(presetUrls.includes("https://swap.monis.dpdns.org/mcp"));
   assert.ok(presetUrls.includes("https://route.monis.dpdns.org/mcp"));
   assert.ok(presetUrls.includes("https://funding.monis.dpdns.org/mcp"));
   assert.ok(presetUrls.includes("https://arb.monis.dpdns.org/mcp"));
   assert.ok(presetUrls.includes("https://yield.monis.dpdns.org/mcp"));
+  assert.ok(presetUrls.includes("https://x402.monis.dpdns.org/mcp"));
   assert.match(PRESET_SERVERS.find((p) => p.id === "sharp").tag, /11 Tools.*89 Perps/);
   assert.match(PRESET_SERVERS.find((p) => p.id === "funding-radar").tag, /8-Venue/);
+  assert.match(PRESET_SERVERS.find((p) => p.id === "solquant-402").tag, /12-Tool.*x402/i);
   assert.match(html, /adityawirawan002\.github\.io\/defi-agent-tools\//);
   assert.match(html, /sharp\.monis\.dpdns\.org\/perps/);
   assert.match(html, /adityawirawan002\/defi-agent-skills/);
+  assert.match(html, /id="actionLinksWrap"/);
+  assert.match(html, /id="actionLinksBar"/);
+  assert.match(html, /Actionable Execution URLs/);
   assert.match(html, /data-view="inspector"/);
   assert.match(html, /Cloud Watch <span class="pro-pill">Pro<\/span>/);
   assert.match(html, /id="panelCloud" class="hidden"/);
@@ -313,19 +438,24 @@ test("renderWebviewHtml keeps Inspector default unobstructed, includes 2-step Pr
   assert.ok(m1 && m2 && m1[1] !== m2[1]);
   assert.match(html, new RegExp(`style-src 'nonce-${m1[1]}'`));
   const src = fs.readFileSync(path.join(__dirname, "..", "src", "webview.js"), "utf8");
+  const extSrc = fs.readFileSync(path.join(__dirname, "..", "src", "extension.js"), "utf8");
   assert.equal(/\binnerHTML\b/.test(src), false);
   assert.equal(/\bouterHTML\b/.test(src), false);
   assert.equal(/\beval\s*\(/.test(src), false);
   assert.equal(/\son[a-z]+\s*=/i.test(html), false);
   assert.equal(/\sstyle\s*=/i.test(html), false);
+  assert.match(extSrc, /validateHttpsUrl\(msg\.url\)/);
   // Ensure no blocking modal / nag overlay markup
   assert.doesNotMatch(html, /class="modal"/i);
 });
 
-test("LIVE: all 7 pre-loaded keyless Moni MCP presets respond to initialize + tools/list", async () => {
+test("LIVE: all 8 pre-loaded keyless Moni MCP presets respond to initialize + tools/list", async () => {
   for (const preset of PRESET_SERVERS) {
     const res = await probeMcpServer(preset.url, { timeoutMs: 12000 });
     assert.equal(res.ok, true, preset.name);
     assert.ok(res.toolCount >= 3, `${preset.name} expected >=3 tools, got ${res.toolCount}`);
+    if (preset.id === "solquant-402") {
+      assert.equal(res.toolCount, 12, `SOLQUANT-402 expected 12 tools, got ${res.toolCount}`);
+    }
   }
 });

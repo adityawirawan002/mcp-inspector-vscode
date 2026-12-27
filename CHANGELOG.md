@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.5 — 2026-12-27
+- Added **Actionable Execution URLs Bar** in the Tool Result Panel: recursively extracts up to 6 deduplicated, strictly `https://`-allowlisted execution links (`quickTradeUrl`, `copyWhaleUrl`, `executeUrl`, `corridorUrl`, `swapUrl`, `fundingUrl`, `perpsTradeUrl`, `tradePolymarketUrl`, `terminalUrl`, `scannerUrl`, `simulatorUrl`, `bridgeUrl`, plus top-level / `paid.url`) from JSON `tools/call` outputs (`result.content[0].text` or `result.structuredContent`) and renders safe pure-DOM action pills that open externally via `vscode.env.openExternal` (with strict host-side `https://` validation).
+- Added **SOLQUANT-402 (x402)** (`https://x402.monis.dpdns.org/mcp`, 12-tool Solana & Perps Quant x402 MCP) to complete all **8/8** live Streamable HTTP MCP presets.
+- Synced README & metadata with latest verified CLI/SDK releases (`@moni73/sharp-poly-cli@1.4.2`, `@moni73/solana-rug-swap-mcp@1.0.2`, `@moni73/defi-agent-tools@1.3.1`) and documented the 2 live Hugging Face Open Datasets (`Moni73/polymarket-whale-uma-perps-snapshot` & `Moni73/solana-rug-safety-and-defi-funding-snapshot`).
+
 ## 1.3.4 — 2026-12-25
 - Synced all 6 Official DeFi MCP preset descriptions with live Wave 11–20 capabilities: **Sharp Polymarket** (11 tools incl. **89 Perps** `/perps` & **Copy Whales** `/copy-whales`), **Solana Rug-Swap** (Top-50 Solana Rug-Shield), **AgentRoute 59-Chain** (40 Bridge Corridors), **FundingRadar** (8-Venue), **CrossArb**, and **LoopGuard**.
 - Added footer quick links to [`adityawirawan002.github.io/defi-agent-tools/`](https://adityawirawan002.github.io/defi-agent-tools/) and [`sharp.monis.dpdns.org/perps`](https://sharp.monis.dpdns.org/perps), plus README links for `@moni73/sharp-poly-cli@1.4.0`, `@moni73/defi-agent-tools@1.2.0`, and [`huggingface.co/Moni73`](https://huggingface.co/Moni73).
